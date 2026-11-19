@@ -15,6 +15,7 @@
 | P3 技能、发动效果、防具关联与护石来源 | [P3 技能图鉴](mhp3/skill-catalog.md) |
 | P3 装饰品、技能点与材料关联 | [P3 装饰品图鉴](mhp3/decoration-catalog.md) |
 | P3 道具使用、数据契约与离线构建 | [P3 道具图鉴](mhp3/item-catalog.md) |
+| P3 任务、奖励、支给与任务关联 | [P3 任务图鉴](development/mhp3-quest-catalog.md) |
 | 道具译名、旧称搜索与词典构建 | [道具译名词典](item-terminology.md) |
 | 怪物名称、身份与旧名搜索规则 | [怪物名称](monster-naming.md) |
 | GU 配装搜索与运行资料准备 | [GU 搜索](gu-loadout-search.md) |

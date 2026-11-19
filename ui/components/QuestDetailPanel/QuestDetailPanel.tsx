@@ -43,7 +43,7 @@ export function QuestDetailPanel({ quest, loading, error, tab = 'info', onTabCha
   return (
     <section className="quest-detail-panel" aria-busy={loading}>
       <header className="quest-detail-panel__header">
-        <small className="quest-detail-panel__eyebrow">{quest.gameId === 'mhp2g' ? (quest.p2g?.source === 'wiki' ? 'Wiki 配信' : 'P2G 本体') : availability(quest.availability)} · {quest.questKey}</small>
+        <small className="quest-detail-panel__eyebrow">{quest.gameId === 'mhp2g' ? (quest.p2g?.source === 'wiki' ? 'Wiki 配信' : 'P2G 本体') : quest.gameId === 'mhp3' ? (quest.p3?.source.kind === 'reference' ? 'P3 独立资料' : 'P3 原生任务') : availability(quest.availability)} · {quest.questKey}</small>
         <div className="quest-detail-panel__title-row">
           <h2 className="quest-detail-panel__title">{quest.nameCn}</h2>
           <span className={`quest-detail-panel__key quest-detail-panel__key--${quest.keyStatus}`}>{keyStatus(quest.keyStatus)}</span>

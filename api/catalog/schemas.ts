@@ -6,6 +6,7 @@ import { p2gWeaponFiltersSchema, p2gWeaponIdentitySchema, p2gWeaponTreeRequestSc
 
 export const gameIdSchema = z.enum(['mh3g', 'mh4g', 'mhgu'])
 export const catalogGameIdSchema = z.enum(['mh3g', 'mh4g', 'mhgu', 'mhp2g'])
+export const questCatalogGameIdSchema = z.enum(['mh3g', 'mh4g', 'mhgu', 'mhp2g', 'mhp3'])
 export const monsterCatalogGameIdSchema = z.enum(['mh3g', 'mh4g', 'mhgu', 'mhp2g', 'mhp3'])
 export const weaponCatalogGameIdSchema = z.enum(['mh3g', 'mh4g', 'mhgu', 'mhp2g', 'mhp3'])
 export const skillCatalogGameIdSchema = z.enum(['mh3g', 'mh4g', 'mhgu', 'mhp2g', 'mhp3'])
@@ -137,13 +138,13 @@ export const monsterCatalogFiltersSchema = z.object({
   if (v.gameId === 'mhp3' && v.targetMonsterId != null && v.targetMonsterId >= 75) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['targetMonsterId'], message: 'P3 原生怪物编号越界' })
   if (v.gameId !== 'mhp3' && v.scope != null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['scope'], message: '目录范围筛选仅适用于 P3' })
 })
-export const questKeySchema = z.string().trim().min(5).max(32).regex(/^(?:dex:\d+|mhgu:q\d{7}|mhp2g:q[1-9]\d{0,5}|wiki:\d+:\d+:\d+)$/)
-const questKeyMatchesGame = (game: string, key: string) => game === 'mhp2g' ? /^(mhp2g:|wiki:)/.test(key) : game === 'mhgu' ? /^(dex:|mhgu:)/.test(key) : key.startsWith('dex:')
-export const questIdentitySchema = z.object({ gameId: catalogGameIdSchema, questKey: questKeySchema }).strict().superRefine((value, context) => {
+export const questKeySchema = z.string().trim().min(5).max(48).regex(/^(?:dex:\d+|mhgu:q\d{7}|mhp2g:q[1-9]\d{0,5}|wiki:\d+:\d+:\d+|mhp3:q[1-9]\d{0,5}|mhp3:ref:wiki:\d+:\d+:\d+)$/)
+const questKeyMatchesGame = (game: string, key: string) => game === 'mhp2g' ? /^(mhp2g:|wiki:)/.test(key) : game === 'mhgu' ? /^(dex:|mhgu:)/.test(key) : game === 'mhp3' ? /^mhp3:/.test(key) : key.startsWith('dex:')
+export const questIdentitySchema = z.object({ gameId: questCatalogGameIdSchema, questKey: questKeySchema }).strict().superRefine((value, context) => {
   if (!questKeyMatchesGame(value.gameId, value.questKey)) context.addIssue({code:z.ZodIssueCode.custom,path:['questKey'],message:'任务身份与游戏不匹配'})
 })
 export const questCatalogFiltersSchema = z.object({
-  gameId: catalogGameIdSchema,
+  gameId: questCatalogGameIdSchema,
   targetQuestKey: questKeySchema.optional(),
   query: z.string().trim().max(120).optional(),
   system: z.string().trim().min(1).max(32).regex(/^[a-z-]+$/).optional(),
@@ -158,6 +159,7 @@ export const questCatalogFiltersSchema = z.object({
   pageSize: z.number().int().min(1).max(100).optional(),
 }).strict().superRefine((value, context) => {
   if (value.targetQuestKey && !questKeyMatchesGame(value.gameId,value.targetQuestKey)) context.addIssue({code:z.ZodIssueCode.custom,path:['targetQuestKey'],message:'任务身份与游戏不匹配'})
+  if (value.gameId === 'mhp3' && value.availability != null) context.addIssue({code:z.ZodIssueCode.custom,path:['availability'],message:'P3 任务不支持版本筛选'})
 })
 export const hunterArtIdentitySchema = z.object({ gameId: z.literal('mhgu'), hunterArtId: z.number().int().min(0).max(190) }).strict()
 export const hunterArtCatalogFiltersSchema = z.object({

@@ -21,6 +21,7 @@ import { join, resolve } from 'node:path'
 import type { GameId } from '../core/loadout'
 import { P2gItemCatalogRepository } from './p2gItemRepository'
 import { P2gQuestCatalogRepository } from './p2gQuestRepository'
+import { P3QuestCatalogRepository } from './p3QuestRepository'
 import { P2gMonsterCatalogRepository } from './p2gMonsterRepository'
 import { ItemTermRepository } from '../terminology/itemTermRepository'
 import { itemTermFiltersSchema } from './schemas'
@@ -33,7 +34,7 @@ import { SkillCatalogRepository } from './skillRepository'
 import { MonsterCatalogRepository } from './monsterRepository'
 import { HunterArtCatalogRepository, QuestCatalogRepository } from './questRepository'
 import { PalicoCatalogRepository } from './palicoRepository'
-import { armorCatalogFiltersSchema, armorIdentitySchema, armorSetFiltersSchema, decorationCatalogFiltersSchema, decorationIdentitySchema, gameIdSchema, catalogGameIdSchema, itemCatalogGameIdSchema, hunterArtCatalogFiltersSchema, hunterArtIdentitySchema, itemCatalogFiltersSchema, itemIdentitySchema, monsterCatalogFiltersSchema, monsterIdentitySchema, palicoArmorFiltersSchema, palicoEquipmentIdentitySchema, palicoSkillFiltersSchema, palicoSkillIdentitySchema, palicoSupportMoveFiltersSchema, palicoSupportMoveIdentitySchema, palicoTypeIdentitySchema, palicoWeaponFiltersSchema, questCatalogFiltersSchema, questIdentitySchema, skillCatalogFiltersSchema, skillIdentitySchema, weaponCatalogFiltersSchema, weaponIdentitySchema, weaponMotionFiltersSchema, weaponTreeRequestSchema } from './schemas'
+import { armorCatalogFiltersSchema, armorIdentitySchema, armorSetFiltersSchema, decorationCatalogFiltersSchema, decorationIdentitySchema, gameIdSchema, catalogGameIdSchema, questCatalogGameIdSchema, itemCatalogGameIdSchema, hunterArtCatalogFiltersSchema, hunterArtIdentitySchema, itemCatalogFiltersSchema, itemIdentitySchema, monsterCatalogFiltersSchema, monsterIdentitySchema, palicoArmorFiltersSchema, palicoEquipmentIdentitySchema, palicoSkillFiltersSchema, palicoSkillIdentitySchema, palicoSupportMoveFiltersSchema, palicoSupportMoveIdentitySchema, palicoTypeIdentitySchema, palicoWeaponFiltersSchema, questCatalogFiltersSchema, questIdentitySchema, skillCatalogFiltersSchema, skillIdentitySchema, weaponCatalogFiltersSchema, weaponIdentitySchema, weaponMotionFiltersSchema, weaponTreeRequestSchema } from './schemas'
 import { catalogChannels } from './channels'
 export { catalogChannels }
 
@@ -90,7 +91,7 @@ export function registerCatalogIpc(dataDir: string): () => void {
     catch (error) { db.close(); throw error }
   }
 
-  let p3: { db: DatabaseType.Database; repository: P3ItemCatalogRepository; decorations?: P3DecorationCatalogRepository; skills?: P3SkillCatalogRepository; armors?: P3ArmorCatalogRepository; weapons?: P3WeaponCatalogRepository; monsters?: P3MonsterCatalogRepository } | undefined
+  let p3: { db: DatabaseType.Database; repository: P3ItemCatalogRepository; decorations?: P3DecorationCatalogRepository; skills?: P3SkillCatalogRepository; armors?: P3ArmorCatalogRepository; weapons?: P3WeaponCatalogRepository; monsters?: P3MonsterCatalogRepository; quests?: P3QuestCatalogRepository } | undefined
   const p3Items = () => {
     if (p3) return p3.repository
     const file = join(dataDir, 'mhp3.sqlite')
@@ -108,6 +109,7 @@ export function registerCatalogIpc(dataDir: string): () => void {
   const p2gWeapons = () => { p2gItems(); return p2g!.weapons ??= new P2gWeaponCatalogRepository(p2g!.db) }
 
   const p3Monsters = () => { p3Items(); return p3!.monsters ??= new P3MonsterCatalogRepository(p3!.db) }
+  const p3Quests = () => { p3Items(); return p3!.quests ??= new P3QuestCatalogRepository(p3!.db) }
   const p3Weapons = () => { p3Items(); return p3!.weapons ??= new P3WeaponCatalogRepository(p3!.db) }
   const p3Armors = () => { p3Items(); return p3!.armors ??= new P3ArmorCatalogRepository(p3!.db) }
   const p3Skills = () => { const decorations = p3Decorations(); return p3!.skills ??= new P3SkillCatalogRepository(p3!.db, decorations) }
@@ -216,15 +218,15 @@ export function registerCatalogIpc(dataDir: string): () => void {
   const p2gQuests = () => { p2gItems(); return p2g!.quests ??= new P2gQuestCatalogRepository(p2g!.db) }
   ipcMain.handle(catalogChannels.getQuest, (_event, payload: unknown) => {
     const identity = questIdentitySchema.parse(payload)
-    return identity.gameId==='mhp2g'?p2gQuests().getQuest(identity.questKey):repositoryEntry(identity.gameId).quests.getQuest(identity)
+    return identity.gameId==='mhp2g'?p2gQuests().getQuest(identity.questKey):identity.gameId==='mhp3'?p3Quests().getQuest(identity):repositoryEntry(identity.gameId).quests.getQuest(identity)
   })
   ipcMain.handle(catalogChannels.searchQuests, (_event, payload: unknown) => {
     const filters = questCatalogFiltersSchema.parse(payload)
-    return filters.gameId==='mhp2g'?p2gQuests().searchQuests(filters):repositoryEntry(filters.gameId).quests.searchQuests(filters)
+    return filters.gameId==='mhp2g'?p2gQuests().searchQuests(filters):filters.gameId==='mhp3'?p3Quests().searchQuests(filters):repositoryEntry(filters.gameId).quests.searchQuests(filters)
   })
   ipcMain.handle(catalogChannels.getQuestFacets, (_event, payload: unknown) => {
-    const gameId = catalogGameIdSchema.parse(payload)
-    return gameId==='mhp2g'?p2gQuests().getQuestFacets():repositoryEntry(gameId).quests.getQuestFacets(gameId)
+    const gameId = questCatalogGameIdSchema.parse(payload)
+    return gameId==='mhp2g'?p2gQuests().getQuestFacets():gameId==='mhp3'?p3Quests().getQuestFacets():repositoryEntry(gameId).quests.getQuestFacets(gameId)
   })
   ipcMain.handle(catalogChannels.searchHunterArts, (_event, payload: unknown) => {
     const filters = hunterArtCatalogFiltersSchema.parse(payload)

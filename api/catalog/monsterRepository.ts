@@ -67,7 +67,7 @@ export class MonsterCatalogRepository {
   }
 
   getQuest(identity: QuestIdentity): MonsterQuestAppearance | null {
-    if(identity.gameId==='mhp2g')return null
+    if(identity.gameId==='mhp2g' || identity.gameId==='mhp3')return null
     const row = this.db.prepare('SELECT * FROM catalog_quests WHERE game_id=? AND quest_key=?').get(identity.gameId, identity.questKey) as Row | undefined
     return row ? this.decorateQuests(identity.gameId, [row])[0] : null
   }

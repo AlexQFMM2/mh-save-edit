@@ -29,6 +29,8 @@
     "data:build:armors": "node tools/build_armor_catalog.mjs",
     "data:audit:monsters": "node tools/audit_monster_catalog.mjs",
     "data:build:monsters": "node tools/build_monster_catalog.mjs",
+    "data:build:mhp3-quests": "python3 -B tools/mhp3/build_quests.py",
+    "data:audit:mhp3-quests": "python3 -B tools/mhp3/audit_quests.py",
     "data:build:quests": "node tools/build_quest_catalog.mjs",
     "data:audit:quests": "node tools/audit_quest_catalog.mjs",
     "data:extract:palicoes": "node tools/extract_palico_resident.mjs",

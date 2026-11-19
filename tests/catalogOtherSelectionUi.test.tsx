@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
-import type { ArmorSummary, CatalogGameId, HunterArtDetail, MonsterDetail, WeaponSummary } from '../api/catalog/types'
+import type { ArmorSummary, CatalogGameId, HunterArtDetail, MonsterDetail, QuestCatalogGameId, WeaponSummary } from '../api/catalog/types'
 import { MonsterCatalogPage } from '../ui/pages/MonsterCatalogPage/MonsterCatalogPage'
 import { QuestCatalogPage } from '../ui/pages/QuestCatalogPage/QuestCatalogPage'
 import { HunterArtCatalogPage } from '../ui/pages/HunterArtCatalogPage/HunterArtCatalogPage'
@@ -12,9 +12,9 @@ import { gameVersions } from '../ui/data/gameVersions'
 import { p2gQuest } from './fixtures/p2gQuestUi'
 
 afterEach(() => { cleanup(); Reflect.deleteProperty(window, 'mhSaveEditor') })
-const games: CatalogGameId[] = ['mhp2g', 'mh3g', 'mh4g', 'mhgu']
+const games: QuestCatalogGameId[] = ['mhp2g', 'mhp3', 'mh3g', 'mh4g', 'mhgu']
 function install(api: Record<string, unknown>) { window.mhSaveEditor = { catalog: api } as unknown as Window['mhSaveEditor'] }
-function page(kind: string, gameId: CatalogGameId = 'mhgu', search = '') {
+function page(kind: string, gameId: QuestCatalogGameId = 'mhgu', search = '') {
   render(<MemoryRouter initialEntries={[`/${kind}${search}`]}><Routes>
     <Route element={<Outlet context={{ game: gameVersions.find(game => game.id === gameId) }} />}>
       <Route path="/monsters" element={<MonsterCatalogPage />} />
@@ -48,7 +48,7 @@ describe('other catalog pages preserve lists when only selection changes', () =>
   })
 
   it.each(games)('%s quest selection and tabs do not repeat searches', async gameId => {
-    const quests = [1, 2].map(id => ({ ...p2gQuest, gameId, questKey: gameId === 'mhp2g' ? `mhp2g:q${id}` : `dex:${id}`, nameCn: `测试任务${id}`, p2g: undefined, monsters: [], rewards: [], isPlaceholder: false, match: null }))
+    const quests = [1, 2].map(id => ({ ...p2gQuest, gameId, questKey: gameId === 'mhp2g' ? `mhp2g:q${id}` : gameId === 'mhp3' ? `mhp3:q${id}` : `dex:${id}`, nameCn: `测试任务${id}`, p2g: undefined, p3: gameId === 'mhp3' ? { source: { kind: 'native', key: 'synthetic', label: '合成', status: 'verified' }, nativeId: id, faintDeduction: null, descriptionCn: null, descriptionJp: '', failureCn: null, failureJp: '', clientCn: null, clientJp: '', monsterTextCn: null, monsterTextJp: '', textSource: 'native-jp', participationRestrictions: [], goals: [], conditions: [], supplies: [], spawns: [], training: null, notes: [] } : undefined, monsters: [], rewards: [], isPlaceholder: false, match: null }))
     const searchQuests = vi.fn().mockResolvedValue(paged(quests))
     install({ searchQuests, getQuest: vi.fn(async ({ questKey }) => quests.find(quest => quest.questKey === questKey)), getQuestFacets: vi.fn().mockResolvedValue({ systems: [], levels: [], ranks: [], questTypes: [], locations: [], availabilities: [] }) })
     page('quests', gameId)

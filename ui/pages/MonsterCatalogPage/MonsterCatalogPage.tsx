@@ -104,10 +104,13 @@ export function MonsterCatalogPage() {
       onSelectQuest={key => { if (currentDetail) { closeItem(); update({ quest: key }) } }} />
   </div>
     <ItemDetailDrawer identity={itemDrawer} onClose={closeItem} />
-    {game.id==='mhp3'?<P3MonsterAppearanceDrawer sourceKey={detailLoading?null:questKey} appearance={currentDetail?.p3?.appearances.find(q=>q.sourceKey===questKey)} monster={currentDetail} onClose={closeQuest}/>:game.id === 'mhp2g' && currentDetail?.p2gQuests?.some(q => q.questKey === questKey && !q.linked)
+    {game.id==='mhp3' && isP3QuestKey(questKey)?<QuestDetailDrawer gameId="mhp3" questKey={detailLoading?null:questKey} onClose={closeQuest}/>:game.id==='mhp3'?<P3MonsterAppearanceDrawer sourceKey={detailLoading?null:questKey} appearance={currentDetail?.p3?.appearances.find(q=>q.sourceKey===questKey)} monster={currentDetail} onClose={closeQuest}/>:game.id === 'mhp2g' && currentDetail?.p2gQuests?.some(q => q.questKey === questKey && !q.linked)
       ? <P2gMonsterQuestDrawer questKey={detailLoading ? null : questKey} quest={currentDetail?.p2gQuests?.find(quest => quest.questKey === questKey)} monster={currentDetail} onClose={closeQuest} />
       : <QuestDetailDrawer gameId={game.id} questKey={questKey} onClose={closeQuest} />}
   </div>
+}
+function isP3QuestKey(value: string | null): value is string {
+  return value?.startsWith('mhp3:q') === true || value?.startsWith('mhp3:ref:') === true
 }
 function numberParam(value: string | null) {
   if (!value) return undefined

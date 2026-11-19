@@ -2,6 +2,7 @@ import type Database from 'better-sqlite3'
 import type { ItemRelation, MonsterCatalogFacets, MonsterCatalogFilters, MonsterDetail, MonsterDrop, MonsterIdentity, MonsterSummary } from './types'
 import { monsterCatalogFiltersSchema, monsterIdentitySchema } from './schemas'
 import { normalizeCatalogSearch as normalize } from './questRepository'
+import { hasP3Quests, p3MonsterQuestReferences } from './p3QuestRepository'
 
 type Stored = Omit<MonsterDetail, 'drops' | 'quests'> & { aliases: string[]; bookIndex: number | null; recordScope: 'normal' | 'extended' }
 type DropRow = { id: number; monster_id: number; item_id: number; rank_id: number; method_id: number; quantity: number | null; probability: number | null; detail_json: string }
@@ -26,8 +27,9 @@ export class P3MonsterCatalogRepository {
   private readonly drops: LinkedDrop[]
   private readonly itemText: Map<number, string>
   private readonly sourceItems: Set<number>
+  private readonly quests: boolean
 
-  constructor(db: Database.Database) {
+  constructor(private readonly db: Database.Database) {
     if (!hasP3Monsters(db)) throw new Error('P3 怪物资料尚未安装，请安装完整怪物资料后重启应用；已有图鉴仍可使用。')
     this.monsters = new Map((db.prepare('SELECT monster_id,detail_json FROM p3_monsters ORDER BY monster_id').all() as { monster_id: number; detail_json: string }[])
       .map(r => [r.monster_id, JSON.parse(r.detail_json) as Stored]))
@@ -41,6 +43,7 @@ export class P3MonsterCatalogRepository {
         quantity: r.quantity, probability: r.probability, item: { gameId: 'mhp3', itemId: r.item_id, nameCn: item.name_cn, nameEn: '' } } }
     })
     this.sourceItems = new Set(this.drops.map(d => d.itemId))
+    this.quests = hasP3Quests(db)
   }
 
   searchMonsters(request: MonsterCatalogFilters): MonsterSummary[] {
@@ -57,7 +60,8 @@ export class P3MonsterCatalogRepository {
       if ((f.scope ?? 'normal') !== 'all' && m.recordScope !== (f.scope ?? 'normal')) return []
       if (!query || m.monsterId === numeric || numeric === null && names(m).includes(query)) return [summary(m)]
       const appearance = numeric === null && m.p3?.appearances.find(q => normalize([q.nameCn, q.nameJp].join(' ')).includes(query))
-      const reason = itemMatches.get(m.monsterId) ?? (appearance ? `命中：出没任务·${appearance.nameCn || appearance.nameJp}` : undefined)
+      const task = numeric === null && this.quests && p3MonsterQuestReferences(this.db, m.monsterId).find(q => normalize([q.nameCn, q.nameJp].join(' ')).includes(query))
+      const reason = itemMatches.get(m.monsterId) ?? (appearance ? `命中：出没任务·${appearance.nameCn || appearance.nameJp}` : task ? `命中：任务·${task.nameCn || task.nameJp}` : undefined)
       return reason ? [{ ...summary(m), matchReason: reason }] : []
     })
   }
@@ -67,12 +71,12 @@ export class P3MonsterCatalogRepository {
     if (identity.gameId !== 'mhp3') throw new Error('P3 怪物身份与游戏不匹配')
     const m = this.monsters.get(identity.monsterId)
     return m ? { ...summary(m), weakness: m.weakness, ailments: m.ailments, traps: m.traps, p3: m.p3,
-      drops: this.drops.filter(d => d.monsterId === m.monsterId).map(d => d.detail), quests: [] } : null
+      drops: this.drops.filter(d => d.monsterId === m.monsterId).map(d => d.detail), quests: this.quests ? p3MonsterQuestReferences(this.db, m.monsterId) : [] } : null
   }
 
   getMonsterFacets(): MonsterCatalogFacets {
     const all = this.monsters.size, normal = [...this.monsters.values()].filter(m => m.recordScope === 'normal').length
-    return { monsterCount: normal, scopeCounts: { normal, extended: all-normal, all }, statusNames: [], trapNames: [], questAvailabilities: [] }
+    return { monsterCount: normal, scopeCounts: { normal, extended: all-normal, all }, statusNames: [], trapNames: [], questAvailabilities: this.quests ? ['common'] : [] }
   }
 
   hasItemSource(itemId: number): boolean { return this.sourceItems.has(itemId) }

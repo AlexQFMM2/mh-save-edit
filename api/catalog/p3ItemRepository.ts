@@ -1,9 +1,11 @@
 import { hasP3Monsters, P3MonsterCatalogRepository } from './p3MonsterRepository'
+import { hasP3Quests, p3QuestItemRelations } from './p3QuestRepository'
 import { hasP3Weapons, P3WeaponCatalogRepository } from './p3WeaponRepository'
 import { hasP3Armors, P3ArmorCatalogRepository } from './p3ArmorRepository'
 import type Database from 'better-sqlite3'
 import type { ItemTermRepository } from '../terminology/itemTermRepository'
 import { normalizeTerm } from '../terminology/catalogIdentity.mjs'
+import { normalizeCatalogSearch } from './questRepository'
 import { itemCatalogFiltersSchema, itemIdentitySchema } from './schemas'
 import type { ItemCatalogFacets, ItemCatalogFilters, ItemRelation, P3ItemDetail, P3ItemSummary, PageResult } from './types'
 import type { P3ItemDecoration, P3ItemIdentity, P3ItemLink, P3ItemRecipe } from './p3ItemTypes'
@@ -20,6 +22,7 @@ export class P3ItemCatalogRepository {
   private readonly weapons?: P3WeaponCatalogRepository
   private readonly monsters?: P3MonsterCatalogRepository
   private readonly armors?: P3ArmorCatalogRepository
+  private readonly quests: boolean
 
   constructor(private readonly db: Database.Database, private readonly terminology?: ItemTermRepository) {
     const meta = db.prepare("SELECT value FROM meta WHERE key='catalog_schema'").get() as Row | undefined
@@ -36,6 +39,7 @@ export class P3ItemCatalogRepository {
     this.monsters = hasP3Monsters(db) ? new P3MonsterCatalogRepository(db) : undefined
     this.weapons = hasP3Weapons(db) ? new P3WeaponCatalogRepository(db) : undefined
     this.armors = hasP3Armors(db) ? new P3ArmorCatalogRepository(db) : undefined
+    this.quests = hasP3Quests(db)
     terminology?.bindCatalog(db, 'mhp3')
   }
 
@@ -73,8 +77,9 @@ export class P3ItemCatalogRepository {
     for (const [id, reason] of this.armors?.getMaterialItemMatches(filters.query) ?? []) if (!direct.has(id)) reasons.set(id, reason)
     for (const [id, reason] of this.weapons?.getMaterialItemMatches(filters.query) ?? []) if (!direct.has(id)) reasons.set(id, reason)
     for (const [id, reason] of this.monsters?.getDropItemMatches(filters.query) ?? []) if (!direct.has(id)) reasons.set(id, reason)
+    if (query && this.quests) for (const relation of this.getQuestRelationsForQuery(query)) if (!direct.has(relation.itemId)) reasons.set(relation.itemId, relation.reason)
     const hasSource = (id: number, kind: string) => kind === 'combination' ? this.combinations.some(r => r.output_id === id)
-      : kind === 'shop' ? this.shops.some(r => r.item_id === id) : kind === 'monster' ? Boolean(this.monsters?.hasItemSource(id)) : false
+      : kind === 'shop' ? this.shops.some(r => r.item_id === id) : kind === 'monster' ? Boolean(this.monsters?.hasItemSource(id)) : kind === 'quest' ? this.quests && this.hasQuestSource(id) : false
     const hasUsage = (id: number, kind: string) => kind === 'combination' ? this.combinations.some(r => r.first_id === id || r.other_id === id)
       : kind === 'decoration' ? this.recipes.some(r => r.materials.some(m => m.itemId === id)) : kind === 'weapon' ? Boolean(this.weapons?.getItemWeaponRecipes(id).length || this.weapons?.getItemWeaponUsages(id).length) : kind === 'armor' ? Boolean(this.armors?.getItemArmorUsages(id).length) : false
     const rows = [...this.items.values()].filter(row =>
@@ -111,16 +116,27 @@ export class P3ItemCatalogRepository {
       if (material) add({ sourceKind: 'decoration', usageKind: 'decoration', targetName: `制作路线 ${recipe.index+1}`, metadata: { '材料数量': String(material.quantity) }, relatedItems: [recipe.output] })
     }
     for (const source of this.monsters?.getItemSources(identity.itemId) ?? []) relations.push({ ...source, id: relations.length+1 })
+    if (this.quests) for (const source of p3QuestItemRelations(this.db, identity.itemId)) relations.push({ ...source, id: relations.length+1 })
     return { ...this.summary(row), nameJp: row.name_jp, description: row.description, buyPrice: null, sellPrice: row.sell_price,
       hexId: null, mappingStatus: row.mapping_status, relations,
       localization: { nameSource: row.name_source, namePending: false, descriptionSource: row.description_source, descriptionPending: false, descriptionJp: row.description_jp },
       p3: { ...this.summary(row).p3, weaponRecipes: this.weapons?.getItemWeaponRecipes(identity.itemId), weaponUsages: this.weapons?.getItemWeaponUsages(identity.itemId), armorRecipes: this.armors?.getItemArmorUsages(identity.itemId), recipes: this.recipes.filter(r => r.output.itemId === identity.itemId),
-        coverage: { combination: 'complete', decoration: 'complete', shop: 'partial', monster: this.monsters ? 'partial' : 'not-collected', location: 'not-collected', quest: 'not-collected', exchange: 'not-collected', weapon: this.weapons ? 'complete' : 'not-collected', armor: this.armors ? 'complete' : 'not-collected', 'palico-weapon': 'not-collected', 'palico-armor': 'not-collected', kinsect: 'not-collected' } } }
+        coverage: { combination: 'complete', decoration: 'complete', shop: 'partial', monster: this.monsters ? 'partial' : 'not-collected', location: 'not-collected', quest: this.quests ? 'complete' : 'not-collected', exchange: 'not-collected', weapon: this.weapons ? 'complete' : 'not-collected', armor: this.armors ? 'complete' : 'not-collected', 'palico-weapon': 'not-collected', 'palico-armor': 'not-collected', kinsect: 'not-collected' } } }
   }
   getItemFacets(): ItemCatalogFacets {
     const rows = [...this.items.values()].filter(row => !row.is_placeholder)
     const numbers = (column: string) => [...new Set<number>(rows.map(r => r[column]).filter(v => v != null))].sort((a,b) => a-b)
     return { rarities: numbers('rarity'), maxStacks: numbers('max_stack'), categories: ['general','ammo','coating','decoration'], quantityKinds: ['count','infinite','reusable-cooldown','internal'],
-      relations: [...(this.monsters ? [{sourceKind: 'monster' as const, usageKind: null}] : []), ...(this.weapons ? [{sourceKind: 'weapon' as const, usageKind: 'weapon' as const}] : []), ...(this.armors ? [{sourceKind: 'armor' as const, usageKind: 'armor' as const}] : []), { sourceKind: 'combination', usageKind: null }, { sourceKind: 'shop', usageKind: null }, { sourceKind: 'combination', usageKind: 'combination' }, { sourceKind: 'decoration', usageKind: 'decoration' }] }
+      relations: [...(this.monsters ? [{sourceKind: 'monster' as const, usageKind: null}] : []), ...(this.quests ? [{sourceKind: 'quest' as const, usageKind: null}] : []), ...(this.weapons ? [{sourceKind: 'weapon' as const, usageKind: 'weapon' as const}] : []), ...(this.armors ? [{sourceKind: 'armor' as const, usageKind: 'armor' as const}] : []), { sourceKind: 'combination', usageKind: null }, { sourceKind: 'shop', usageKind: null }, { sourceKind: 'combination', usageKind: 'combination' }, { sourceKind: 'decoration', usageKind: 'decoration' }] }
+  }
+
+  private hasQuestSource(itemId: number): boolean {
+    return Boolean(this.db.prepare("SELECT 1 FROM p3_quest_items WHERE item_kind IN ('reward','supply') AND item_id=? LIMIT 1").get(itemId))
+  }
+
+  private getQuestRelationsForQuery(query: string): { itemId: number; reason: string }[] {
+    const rows = this.db.prepare('SELECT i.item_id,i.item_kind,q.name_cn FROM p3_quest_items i JOIN p3_quests q USING(quest_key) JOIN p3_quest_search_terms s USING(quest_key) WHERE instr(s.normalized_text,?)>0 ORDER BY q.source_order,i.row_id').all(normalizeCatalogSearch(query)) as { item_id: number; item_kind: string; name_cn: string }[]
+    const seen = new Set<number>()
+    return rows.flatMap(row => seen.has(row.item_id) ? [] : (seen.add(row.item_id), [{ itemId: row.item_id, reason: `命中：任务${row.item_kind === 'supply' ? '支给品' : '奖励'}·${row.name_cn}` }]))
   }
 }

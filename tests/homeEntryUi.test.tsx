@@ -199,7 +199,7 @@ describe('P3 workspace shell', () => {
   })
 
   it.each([
-    ['catalog/quests', '任务图鉴'], ['edit', '存档修改'], ['edit/loadout', '配装器'],
+    ['edit', '存档修改'], ['edit/loadout', '配装器'],
   ])('keeps direct P3 %s links away from existing game services', async (path, title) => {
     window.history.replaceState(null, '', `/#/game/mhp3/${path}`)
     render(<App />)
@@ -207,6 +207,16 @@ describe('P3 workspace shell', () => {
     expect(screen.getByText('功能待接入')).toBeTruthy()
     expect(window.location.hash).toBe(`#/game/mhp3/${path}`)
     expect(catalogAccess).not.toHaveBeenCalled()
+    expect(loadoutAccess).not.toHaveBeenCalled()
+    expect(openSave).not.toHaveBeenCalled()
+  })
+
+  it('opens the P3 quest catalog through its isolated read-only API', async () => {
+    window.history.replaceState(null, '', '/#/game/mhp3/catalog/quests')
+    render(<App />)
+    await waitFor(() => expect(searchQuests).toHaveBeenCalledWith(expect.objectContaining({ gameId: 'mhp3' })), { timeout: 5000 })
+    expect(document.querySelector('.quest-catalog-page')).toBeTruthy()
+    expect(window.location.hash).toBe('#/game/mhp3/catalog/quests')
     expect(loadoutAccess).not.toHaveBeenCalled()
     expect(openSave).not.toHaveBeenCalled()
   })

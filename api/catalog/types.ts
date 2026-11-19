@@ -6,6 +6,7 @@ import type { GameId } from '../core/loadout'
 import type { ItemTermLabel } from '../terminology/types'
 
 export type CatalogGameId = GameId | 'mhp2g'
+export type QuestCatalogGameId = CatalogGameId | 'mhp3'
 export type MonsterCatalogGameId = CatalogGameId | 'mhp3'
 export type ItemCatalogGameId = CatalogGameId | 'mhp3'
 export type DecorationCatalogGameId = CatalogGameId | 'mhp3'
@@ -23,7 +24,7 @@ export type WeaponIdentity = { gameId: GameId; weaponKey: string }
 export type ArmorIdentity = { gameId: GameId; dexId: number }
 export type SkillIdentity = { gameId: SkillCatalogGameId; skillId: number }
 export type MonsterIdentity = { gameId: MonsterCatalogGameId; monsterId: number }
-export type QuestIdentity = { gameId: CatalogGameId; questKey: string }
+export type QuestIdentity = { gameId: QuestCatalogGameId; questKey: string }
 export type HunterArtIdentity = { gameId: 'mhgu'; hunterArtId: number }
 export type ArmorPartId = 'head' | 'chest' | 'arms' | 'waist' | 'legs'
 export type ArmorCombatType = 'both' | 'blademaster' | 'gunner'
@@ -258,6 +259,7 @@ export type QuestSummary = QuestIdentity & {
   locationNameCn: string
   goalCn: string
   keyStatus: QuestKeyStatus
+  sourceKind?: 'native' | 'reference'
   isPlaceholder: boolean
   match: QuestSearchMatch | null
 }
@@ -269,6 +271,7 @@ export type QuestReward = {
   quantity: number | null
   probability: number | null
   guaranteed?: boolean | null
+  p3?: { rawWeight: number | null; drawKind: string; source: string; condition: string | null }
 }
 export type EvidenceStatus = 'verified' | 'wiki_only' | 'conflict'
 export type QuestSpecialReward = {
@@ -290,6 +293,7 @@ export type QuestRelation = {
 }
 export type QuestDetail = MonsterQuestAppearance & {
   p2g?: import('./p2gQuestTypes').P2gQuestData
+  p3?: import('./p3QuestTypes').P3QuestData
   keyStatus: QuestKeyStatus
   systemKey: string
   systemNameCn: string
@@ -300,7 +304,7 @@ export type QuestDetail = MonsterQuestAppearance & {
   relations: QuestRelation[]
 }
 export type QuestCatalogFilters = {
-  gameId: CatalogGameId
+  gameId: QuestCatalogGameId
   targetQuestKey?: string
   query?: string
   system?: string

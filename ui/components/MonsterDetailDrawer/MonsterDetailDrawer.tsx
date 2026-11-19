@@ -35,7 +35,7 @@ export function MonsterDetailDrawer({ gameId, monsterId, onClose }: {
       dropDirection={dropDirection} taskAvailability="all" onTabChange={setTab}
       onDropDirectionChange={setDropDirection} onTaskAvailabilityChange={() => undefined}
       onSelectItem={item => go(`/game/${item.gameId}/catalog/items?target=${itemNumber(item)}&item=${itemNumber(item)}`)}
-      onSelectQuest={questKey => go(gameId==='mhp3'?`/game/mhp3/catalog/monsters?target=${monsterId}&monster=${monsterId}&tab=quests&appearance=${encodeURIComponent(questKey)}`:`/game/${gameId}/catalog/quests?target=${encodeURIComponent(questKey)}&quest=${encodeURIComponent(questKey)}`)} />
+      onSelectQuest={questKey => go(gameId==='mhp3' && (questKey.startsWith('mhp3:q') || questKey.startsWith('mhp3:ref:')) ? `/game/mhp3/catalog/quests?target=${encodeURIComponent(questKey)}&quest=${encodeURIComponent(questKey)}` : gameId==='mhp3' ? `/game/mhp3/catalog/monsters?target=${monsterId}&monster=${monsterId}&tab=quests&appearance=${encodeURIComponent(questKey)}` : `/game/${gameId}/catalog/quests?target=${encodeURIComponent(questKey)}&quest=${encodeURIComponent(questKey)}`)} />
   </DetailDrawer></div>
   return (gameId === 'mhp2g' || gameId === 'mhp3') ? createPortal(content, document.body) : content
 }

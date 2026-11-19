@@ -4,7 +4,7 @@ import type { SkillCatalogGameId } from '../api/catalog/types'
 import type { DecorationCatalogGameId } from '../api/catalog/types'
 import type { LoadoutGame } from '../api/loadout/types'
 import type { P2gSkillEquipmentIdentity, P2gSkillEquipmentDetail } from '../api/catalog/p2gSkillTypes'
-import type { CatalogGameId, CatalogItemSummary, CatalogItemDetail } from '../api/catalog/types'
+import type { CatalogGameId, CatalogItemSummary, CatalogItemDetail, QuestCatalogGameId } from '../api/catalog/types'
 import type { ItemTermFilters, ItemTermPage } from '../api/terminology/types'
 import type { GameId } from '../api/core/loadout'
 import type { ArmorCatalogFacets, ArmorCatalogFilters, ArmorDetail, ArmorIdentity, ArmorSetFilters, ArmorSetSummary, ArmorSummary, DecorationCatalogFacets, DecorationCatalogFilters, DecorationDetail, DecorationIdentity, DecorationSummary, HunterArtCatalogFacets, HunterArtCatalogFilters, HunterArtDetail, HunterArtIdentity, HunterArtSummary, ItemCatalogFilters, ItemDetail, ItemIdentity, ItemSummary, MonsterCatalogFacets, MonsterCatalogFilters, MonsterDetail, MonsterIdentity, MonsterSummary, PageResult, PalicoArmorDetail, PalicoArmorFilters, PalicoArmorSummary, PalicoCatalogFacets, PalicoEquipmentIdentity, PalicoSkillDetail, PalicoSkillFilters, PalicoSkillIdentity, PalicoSkillSummary, PalicoSupportMoveDetail, PalicoSupportMoveFilters, PalicoSupportMoveIdentity, PalicoSupportMoveSummary, PalicoTypeDetail, PalicoTypeIdentity, PalicoTypeSummary, PalicoWeaponDetail, PalicoWeaponFilters, PalicoWeaponSummary, QuestCatalogFacets, QuestCatalogFilters, QuestDetail, QuestIdentity, QuestSummary, SkillCatalogFacets, SkillCatalogFilters, SkillDetail, SkillIdentity, SkillSummary, WeaponCatalogFacets, WeaponCatalogFilters, WeaponDetail, WeaponIdentity, WeaponMotionCatalogResult, WeaponMotionFacets, WeaponMotionFilters, WeaponSummary, WeaponTreeResult } from '../api/catalog/types'
@@ -59,7 +59,7 @@ declare global {
         getMonsterFacets(gameId: MonsterCatalogGameId): Promise<MonsterCatalogFacets>
         getQuest(identity: QuestIdentity): Promise<QuestDetail | null>
         searchQuests(filters: QuestCatalogFilters): Promise<PageResult<QuestSummary>>
-        getQuestFacets(gameId: import('../api/catalog/types').CatalogGameId): Promise<QuestCatalogFacets>
+        getQuestFacets(gameId: QuestCatalogGameId): Promise<QuestCatalogFacets>
         searchHunterArts(filters: HunterArtCatalogFilters): Promise<HunterArtSummary[]>
         getHunterArt(identity: HunterArtIdentity): Promise<HunterArtDetail | null>
         getHunterArtFacets(gameId: GameId): Promise<HunterArtCatalogFacets>

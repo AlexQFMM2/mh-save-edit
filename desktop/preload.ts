@@ -51,7 +51,7 @@ contextBridge.exposeInMainWorld('mhSaveEditor', {
     getMonsterFacets: (gameId: MonsterCatalogGameId) => ipcRenderer.invoke(catalogChannels.getMonsterFacets, gameId),
     getQuest: (identity: QuestIdentity) => ipcRenderer.invoke(catalogChannels.getQuest, identity),
     searchQuests: (filters: QuestCatalogFilters) => ipcRenderer.invoke(catalogChannels.searchQuests, filters),
-    getQuestFacets: (gameId: import('../api/catalog/types').CatalogGameId) => ipcRenderer.invoke(catalogChannels.getQuestFacets, gameId),
+    getQuestFacets: (gameId: import('../api/catalog/types').QuestCatalogGameId) => ipcRenderer.invoke(catalogChannels.getQuestFacets, gameId),
     searchHunterArts: (filters: HunterArtCatalogFilters) => ipcRenderer.invoke(catalogChannels.searchHunterArts, filters),
     getHunterArt: (identity: HunterArtIdentity) => ipcRenderer.invoke(catalogChannels.getHunterArt, identity),
     getHunterArtFacets: (gameId: GameId) => ipcRenderer.invoke(catalogChannels.getHunterArtFacets, gameId),

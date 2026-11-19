@@ -9,7 +9,7 @@ import { MonsterDropTable } from '../ui/components/MonsterDropTable/MonsterDropT
 import { ItemRelationSection } from '../ui/components/ItemRelationSection/ItemRelationSection'
 import { MonsterCatalogPage } from '../ui/pages/MonsterCatalogPage/MonsterCatalogPage'
 import { gameVersions } from '../ui/data/gameVersions'
-import type { MonsterDrop } from '../api/catalog/types'
+import type { MonsterDetail, MonsterDrop } from '../api/catalog/types'
 const monster = syntheticMonster()
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 function Location() { const l = useLocation(), n = useNavigate(); return <><output data-testid="location">{l.pathname}{l.search}</output><button onClick={() => n(-1)}>后退</button><button onClick={() => n(1)}>前进</button></> }
@@ -66,6 +66,22 @@ describe('P3 monster UI', () => {
     fireEvent.click(screen.getByRole('button', { name: '测试出没' }))
     expect(close).toHaveBeenCalledOnce(); expect(getQuest).not.toHaveBeenCalled()
     expect(screen.getByTestId('location').textContent).toContain('/game/mhp3/catalog/monsters?target=40&monster=40&tab=quests&appearance=')
+  })
+  it('opens an independent P3 task reference in the task drawer', async () => {
+    const close = vi.fn()
+    const linkedQuest: MonsterDetail['quests'][number] = {
+      gameId: 'mhp3', questKey: 'mhp3:ref:wiki:1:0:1', dexId: null, nativeId: null, availability: 'common',
+      nameCn: '合成活动任务', nameEn: '', nameJp: '合成活动任务', goalCn: '', goalEn: '', subGoalCn: '', subGoalEn: '',
+      levelId: 601, levelNameCn: '活动 6★', levelNameEn: '', questTypeId: 5, questTypeNameCn: '连续狩猎', questTypeNameEn: '',
+      locationId: 99, locationNameCn: '斗技场', locationNameEn: '', timeMinutes: 50, fee: 1000, reward: null, reward2: null,
+      hrp: null, hrp2: null, monsters: [], modifiers: [],
+    }
+    vi.stubGlobal('mhSaveEditor', { catalog: { getMonster: vi.fn().mockResolvedValue({ ...monster, quests: [linkedQuest] }), getQuest: vi.fn() } })
+    render(<MemoryRouter><MonsterDetailDrawer gameId="mhp3" monsterId={40} onClose={close} /><Location /></MemoryRouter>)
+    await screen.findByRole('heading', { name: '状态测试' }); fireEvent.click(screen.getByRole('tab', { name: '出没任务' }))
+    fireEvent.click(screen.getByRole('button', { name: '合成活动任务' }))
+    expect(close).toHaveBeenCalledOnce()
+    expect(screen.getByTestId('location').textContent).toContain('/game/mhp3/catalog/quests?target=mhp3%3Aref%3Awiki%3A1%3A0%3A1&quest=mhp3%3Aref%3Awiki%3A1%3A0%3A1')
   })
   it('keeps selection independent of list fetches; previews only one drawer, restores focus, and follows history', async () => {
     const search = vi.fn().mockResolvedValue([syntheticMonster(40), syntheticMonster(8)]), getQuest = vi.fn()

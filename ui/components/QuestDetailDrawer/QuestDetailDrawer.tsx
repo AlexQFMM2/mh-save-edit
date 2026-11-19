@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import type { CatalogGameId, QuestDetail, QuestDetailTab } from '../../../api/catalog/types'
+import type { ItemIdentity, QuestCatalogGameId, QuestDetail, QuestDetailTab } from '../../../api/catalog/types'
 import { DetailDrawer } from '../DetailDrawer/DetailDrawer'
 import { QuestDetailPanel } from '../QuestDetailPanel/QuestDetailPanel'
 import './QuestDetailDrawer.css'
 
-export function QuestDetailDrawer({ gameId, questKey, onClose }: { gameId: CatalogGameId; questKey: string | null; onClose: () => void }) {
+export function QuestDetailDrawer({ gameId, questKey, onClose }: { gameId: QuestCatalogGameId; questKey: string | null; onClose: () => void }) {
   const navigate = useNavigate()
   const [quest, setQuest] = useState<QuestDetail | null>(null)
   const [loading, setLoading] = useState(false)
@@ -27,8 +27,12 @@ export function QuestDetailDrawer({ gameId, questKey, onClose }: { gameId: Catal
   return createPortal(<div className="quest-detail-drawer"><DetailDrawer title="任务详情" onClose={onClose}>
     <QuestDetailPanel quest={quest} loading={loading} error={error} tab={tab} onTabChange={setTab}
       onSelectMonster={id => go(`/game/${gameId}/catalog/monsters?target=${id}&monster=${id}`)}
-      onSelectItem={item => { const id = item.gameId === 'mhp2g' ? item.itemId : item.saveId; go(`/game/${item.gameId}/catalog/items?target=${id}&item=${id}`) }}
+      onSelectItem={item => { const id = nativeItemId(item); go(`/game/${item.gameId}/catalog/items?target=${id}&item=${id}`) }}
       onSelectQuest={key => go(`/game/${gameId}/catalog/quests?target=${encodeURIComponent(key)}&quest=${encodeURIComponent(key)}&tab=unlocks`)}
       onSelectHunterArt={id => { if (gameId === 'mhgu') go(`/game/mhgu/catalog/hunter-arts?target=${id}&art=${id}`) }} />
   </DetailDrawer></div>, document.body)
+}
+
+function nativeItemId(item: ItemIdentity): number {
+  return item.gameId === 'mhp2g' || item.gameId === 'mhp3' ? item.itemId : item.saveId
 }
