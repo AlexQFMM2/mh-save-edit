@@ -30,7 +30,7 @@ export function QuestCatalogToolbar({ query, filters, facets, showAvailability, 
       <label className="quest-catalog-toolbar__search">
         <span className="sr-only">搜索任务</span>
         <Search className="quest-catalog-toolbar__search-icon" aria-hidden="true" />
-        <input className="quest-catalog-toolbar__search-input" value={query} onChange={event => onQueryChange(event.target.value)} placeholder={filters.gameId === 'mhp2g' ? '中日文任务、目标、怪物、奖励或支给品' : '任务、目标、怪物、奖励或狩技'} />
+        <input className="quest-catalog-toolbar__search-input" value={query} onChange={event => onQueryChange(event.target.value)} placeholder={filters.gameId === 'mhp2g' || filters.gameId === 'mhp3' ? '中日文任务、目标、怪物、奖励或支给品' : '任务、目标、怪物、奖励或狩技'} />
       </label>
       {field('体系', <SearchableSelect ariaLabel="筛选任务体系" value={filters.system ?? ''} options={[{ value: '', label: '全部' }, ...facets.systems.map(value => ({ value: value.key, label: value.nameCn, keywords: value.keywords ? [value.keywords] : undefined }))]} onChange={value => onChange('system', value || undefined)} />)}
       {field('等级', <SearchableSelect ariaLabel="筛选任务等级" value={String(filters.levelId ?? '')} options={[{ value: '', label: '全部' }, ...facets.levels.map(value => ({ value: String(value.id), label: value.nameCn, keywords: value.keywords ? [value.keywords] : undefined }))]} onChange={value => onChange('level', value || undefined)} />)}

@@ -9,6 +9,16 @@ const int = (value: unknown) => Number(value)
 const nullable = (value: unknown) => value == null ? null : Number(value)
 const bool = (value: unknown) => value === 1 || value === true || value === '1'
 
+function questGoal(row: Row): string {
+  const goal = String(row.goal_cn)
+  if (!goal) return String(row.goal_jp)
+  // The first P3 build used the Japanese title as the Chinese goal.
+  if (goal === row.name_jp && JSON.parse(String(row.detail_json)).textSource === 'native-jp') {
+    return String(row.goal_jp)
+  }
+  return goal
+}
+
 export function hasP3Quests(db: Database.Database): boolean {
   const version = db.prepare("SELECT value FROM meta WHERE key='quest_schema'").get() as { value: string } | undefined
   if (!version) return false
@@ -87,11 +97,11 @@ export class P3QuestCatalogRepository {
         guaranteed: value.draw_kind === 'fixed-first', p3: { rawWeight: nullable(value.raw_weight), drawKind: String(value.draw_kind), source: String(value.source), condition: value.condition_text == null ? null : String(value.condition_text) } }))
     const supplyRows = (this.db.prepare("SELECT * FROM p3_quest_items WHERE quest_key=? AND item_kind='supply' ORDER BY group_key,slot,ordinal,row_id").all(request.questKey) as Row[])
     const supplies: P3QuestSupply[] = supplyRows.map(value => ({ group: int(value.group_key), slot: int(value.slot), item: item(this.db, int(value.item_id)), quantity: int(value.quantity), delivery: value.draw_kind === 'initial' ? 'initial' : 'unknown', condition: value.condition_text == null ? null : String(value.condition_text), state: null }))
-    const detail: P3QuestData = { ...stored, supplies, spawns: (stored.spawns ?? []).map(spawn => ({ ...spawn, monster: optionalMonster(this.db, spawn.nativeMonsterId) })) }
+    const detail: P3QuestData = { ...stored, goalJp: String(row.goal_jp), supplies, spawns: (stored.spawns ?? []).map(spawn => ({ ...spawn, monster: optionalMonster(this.db, spawn.nativeMonsterId) })) }
     const relations: QuestRelation[] = []
     return {
       gameId: 'mhp3', questKey: String(row.quest_key), dexId: null, nativeId: row.native_id == null ? null : String(row.native_id), availability: 'common',
-      nameCn: String(row.name_cn), nameEn: String(row.name_en), nameJp: String(row.name_jp), goalCn: String(row.goal_cn), goalEn: String(row.goal_en),
+      nameCn: String(row.name_cn), nameEn: String(row.name_en), nameJp: String(row.name_jp), goalCn: questGoal(row), goalEn: String(row.goal_en),
       subGoalCn: '', subGoalEn: '', levelId: int(row.level_id), levelNameCn: String(row.level_name_cn), levelNameEn: '', questTypeId: int(row.quest_type_id),
       questTypeNameCn: String(row.quest_type_name_cn), questTypeNameEn: '', locationId: int(row.location_id), locationNameCn: String(row.location_name_cn), locationNameEn: '',
       timeMinutes: nullable(row.time_minutes), fee: nullable(row.fee), reward: nullable(row.reward), reward2: nullable(detail.faintDeduction), hrp: null, hrp2: null,
@@ -107,8 +117,16 @@ export class P3QuestCatalogRepository {
       systems: distinct(rows.map(row => ({ key: String(row.system_key), nameCn: String(row.system_name_cn), keywords: String(row.system_key) })), value => value.key),
       levels: distinct(rows.map(row => ({ id: int(row.level_id), nameCn: String(row.level_name_cn), keywords: `${row.system_name_cn} ${row.star ?? ''}` })), value => value.id),
       ranks: distinct(rows.map(row => String(row.rank_key) as QuestSummary['rank']), value => value),
-      questTypes: distinct(rows.map(row => ({ id: int(row.quest_type_id), nameCn: String(row.quest_type_name_cn), keywords: String(row.quest_type_name_cn) })), value => value.id),
-      locations: distinct(rows.map(row => ({ id: int(row.location_id), nameCn: String(row.location_name_cn), keywords: String(row.location_name_cn) })), value => value.id),
+      questTypes: distinct(rows.map(row => {
+        const id = int(row.quest_type_id)
+        const name = id === 0 ? '其他类型' : String(row.quest_type_name_cn)
+        return { id, nameCn: name, keywords: name }
+      }), value => value.id),
+      locations: distinct(rows.map(row => {
+        const id = int(row.location_id)
+        const name = id === -1 ? '地图编号未收录' : String(row.location_name_cn).split('\n')[0]
+        return { id, nameCn: name, keywords: name }
+      }), value => value.id),
       availabilities: ['common'],
     }
   }
@@ -123,7 +141,7 @@ export class P3QuestCatalogRepository {
     return { gameId: 'mhp3', questKey: String(row.quest_key), dexId: null, availability: 'common', sourceKind: String(row.source_kind) as 'native' | 'reference',
       nameCn: String(row.name_cn), nameEn: String(row.name_en), levelId: int(row.level_id), levelNameCn: String(row.level_name_cn), systemKey: String(row.system_key),
       systemNameCn: String(row.system_name_cn), rank: String(row.rank_key) as QuestSummary['rank'], star: nullable(row.star), questTypeId: int(row.quest_type_id), questTypeNameCn: String(row.quest_type_name_cn),
-      locationId: int(row.location_id), locationNameCn: String(row.location_name_cn), goalCn: String(row.goal_cn), keyStatus: String(row.key_status) as QuestSummary['keyStatus'], isPlaceholder: bool(row.is_placeholder),
+      locationId: int(row.location_id), locationNameCn: String(row.location_name_cn), goalCn: questGoal(row), keyStatus: String(row.key_status) as QuestSummary['keyStatus'], isPlaceholder: bool(row.is_placeholder),
       match: term ? { kind: (['name', 'id', 'goal', 'subGoal', 'map', 'monster', 'reward', 'supply'].includes(kind) ? kind : 'name') as QuestSearchMatchKind, label, reason: `命中：${searchMatchLabels[kind] ?? '任务资料'}·${label}` } : null }
   }
 }

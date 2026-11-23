@@ -49,7 +49,7 @@ export function QuestDetailPanel({ quest, loading, error, tab = 'info', onTabCha
           <span className={`quest-detail-panel__key quest-detail-panel__key--${quest.keyStatus}`}>{keyStatus(quest.keyStatus)}</span>
         </div>
         {quest.nameEn && <p className="quest-detail-panel__alternate-name">{quest.nameEn}</p>}
-        {quest.nameJp && <p className="quest-detail-panel__alternate-name">{quest.nameJp}</p>}
+        {quest.nameJp && (quest.gameId !== 'mhp3' || quest.nameJp !== quest.nameCn) && <p className="quest-detail-panel__alternate-name" lang="ja">{quest.nameJp}</p>}
         {loading && <em className="quest-detail-panel__updating">正在更新…</em>}
       </header>
       <div className="quest-detail-panel__tabs" role="tablist" aria-label="任务详情">

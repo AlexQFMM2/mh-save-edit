@@ -1,12 +1,17 @@
 """Build the local P3 quest extension from frozen private research inputs."""
+import argparse
 import hashlib
 import json
 import re
 import shutil
 import sqlite3
-import sys
 import unicodedata
 from pathlib import Path
+
+if __package__:
+    from .quest_localization import apply_localization, read_inputs, reviewed_input, sources
+else:
+    from quest_localization import apply_localization, read_inputs, reviewed_input, sources
 
 SCHEMA = Path(__file__).with_name('quest_schema.sql').read_text()
 CHECK_ID = 45001
@@ -24,7 +29,10 @@ def clean(value):
     return str(value or '').replace('\n', ' ').strip()
 
 def normalize(value):
-    return re.sub(r'[\W_]+', '', unicodedata.normalize('NFKC', clean(value)).lower(), flags=re.UNICODE)
+    for roman, plain, digit in [('Ⅲ', 'III', '3'), ('Ⅱ', 'II', '2'), ('Ⅰ', 'I', '1')]:
+        value = re.sub(r'\b' + plain + r'\b', digit, value.replace(roman, digit), flags=re.IGNORECASE)
+    value = unicodedata.normalize('NFKC', clean(value)).lower()
+    return ''.join(char for char in value if not (char.isspace() or unicodedata.category(char)[0] in ('P', 'S')))
 
 def parse_info(value):
     raw = bytes.fromhex(value)
@@ -134,10 +142,14 @@ def reference_row(row, source_order):
                 fee=parse_money(money), reward=None, faintDeduction=None, restrictions=[], keyStatus='normal', texts={}, isPlaceholder=0,
                 source=source_meta(category, row['sourceKey'], False), itemCandidates=row.get('itemNameCandidates', []), cells=cells)
 
-def run(base_file, research_root, output):
+def run(base_file, research_root, output, localization=None):
     base_file, research_root, output = map(Path, (base_file, research_root, output))
     if output.exists():
         raise ValueError('Output must be a new directory')
+    review = None
+    if localization:
+        inputs, input_hashes = read_inputs(research_root)
+        review = reviewed_input(localization, sources(inputs), input_hashes)
     identity = read_json(research_root / 'mhp3/quest-preflight-20261111/identity-text-v2/result.json')
     crosswalk = {row['nativeId']: row for row in read_json(research_root / 'mhp3/quest-native-20261111/reference-crosswalk-v1.json')['rows']}
     references = read_json(research_root / 'mhp3/quest-native-20261111/reference-only-fields-v1.json')['rows']
@@ -173,7 +185,7 @@ def run(base_file, research_root, output):
             detail['training'] = {'participantLimit': training[q['nativeId']]['participantLimit'], 'sets': training[q['nativeId']]['sets']}
         insert_quest('INSERT INTO p3_quests VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                      (q['questKey'], q['nativeId'], q['sourceKind'], q['sourceKey'], q['sourceOrder'], q['nameJp'], '', q['nameJp'],
-                      q['nameJp'], '', q['goalJp'], q['systemKey'], q['systemNameCn'], q['levelId'], q['levelNameCn'], q['rank'], q['stars'],
+                      '', '', q['goalJp'], q['systemKey'], q['systemNameCn'], q['levelId'], q['levelNameCn'], q['rank'], q['stars'],
                       q['questTypeId'], q['questType'], q['mapId'], q['location'], q['timeMinutes'], q['fee'], q['reward'], q['keyStatus'], q['isPlaceholder'], json.dumps(detail, ensure_ascii=False)))
         monster_text = q['monsterTextJp']
         for slot, monster_id in enumerate(monster_ids(monster_text, names)):
@@ -205,7 +217,11 @@ def run(base_file, research_root, output):
         for kind, value in [('name', q['nameJp']), ('goal', q['goalJp']), ('monster', q['monsterTextJp']), ('map', q['location']), ('type', q['questType']), ('id', q['questKey']), ('id', str(q['nativeId'] or '')), *item_terms]:
             if value:
                 db.execute('INSERT INTO p3_quest_search_terms VALUES(NULL,?,?,?,?)', (q['questKey'], kind, clean(value), normalize(value)))
-    version = digest(json.dumps({'identity': identity['schema'], 'crosswalk': len(crosswalk), 'references': len(references), 'rewards': len(rewards)}, sort_keys=True).encode())
+    version_inputs = {'identity': identity['schema'], 'crosswalk': len(crosswalk), 'references': len(references), 'rewards': len(rewards)}
+    if review is not None:
+        apply_localization(db, review, normalize)
+        version_inputs['localization'] = digest(Path(localization).read_bytes())
+    version = digest(json.dumps(version_inputs, sort_keys=True).encode())
     db.execute("INSERT OR REPLACE INTO meta VALUES('quest_schema','mhp3-quests-v1')")
     db.execute("INSERT OR REPLACE INTO meta VALUES('quest_data_version',?)", (version,))
     db.commit()
@@ -218,9 +234,25 @@ def run(base_file, research_root, output):
     }.items()}
     db.close()
     report = {'schema': 'mhp3-quests-v1', 'baseSha256': digest(base_file.read_bytes()), 'databaseSha256': digest((output / 'mhp3.sqlite').read_bytes()), 'counts': counts}
+    if review is not None:
+        report['localizationSha256'] = version_inputs['localization']
     (output / 'audit.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
     (output / 'manifest.json').write_text(json.dumps({'status': 'success', **report}, ensure_ascii=False, indent=2) + '\n')
     return report
 
 if __name__ == '__main__':
-    print(json.dumps(run(*sys.argv[1:]), ensure_ascii=False, indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('base_file')
+    parser.add_argument('research_root')
+    parser.add_argument('output')
+    parser.add_argument('--localization')
+    args = parser.parse_args()
+    output = Path(args.output)
+    existed = output.exists()
+    try:
+        result = run(args.base_file, args.research_root, args.output, args.localization)
+    except Exception as error:
+        if not existed and output.is_dir() and not (output / 'manifest.json').exists():
+            (output / 'FAILED.txt').write_text(f'{error}\n', encoding='utf-8')
+        raise
+    print(json.dumps(result, ensure_ascii=False, indent=2))

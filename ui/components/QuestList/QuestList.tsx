@@ -21,7 +21,7 @@ export function QuestList({ items, selectedKey, loading, error, onSelect }: { it
                   <tr key={item.questKey} className={selected ? 'quest-list__row quest-list__row--selected' : 'quest-list__row'} aria-selected={selected} onClick={() => onSelect(item.questKey)}>
                     <td className="quest-list__cell quest-list__cell--data">{item.levelNameCn}</td>
                     <th className="quest-list__cell quest-list__name-cell" scope="row">
-                      <button className="quest-list__select" type="button" aria-pressed={selected} onClick={() => onSelect(item.questKey)}>
+                      <button className="quest-list__select" type="button" aria-pressed={selected}>
                         <span>{item.nameCn}</span>
                         {item.nameEn && <small className="quest-list__alternate-name">{item.nameEn}</small>}
                         {item.match && item.match.kind !== 'name' && <em className="quest-list__match">{item.match.reason}</em>}
@@ -29,7 +29,7 @@ export function QuestList({ items, selectedKey, loading, error, onSelect }: { it
                     </th>
                     <td className="quest-list__cell">{item.questTypeNameCn}</td>
                     <td className="quest-list__cell">{item.locationNameCn}</td>
-                    <td className="quest-list__cell quest-list__goal" title={item.goalCn}>{item.goalCn || (item.gameId === 'mhp2g' ? '未收录' : '—')}</td>
+                    <td className="quest-list__cell quest-list__goal" title={item.goalCn}>{item.goalCn || (item.gameId === 'mhp2g' || item.gameId === 'mhp3' ? '未收录' : '—')}</td>
                     <td className="quest-list__cell">{badge && <span className={`quest-list__badge quest-list__badge--${item.keyStatus}`}>{badge}</span>}</td>
                   </tr>
                 )

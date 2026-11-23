@@ -38,6 +38,11 @@
   color: var(--global-theme-color-text-secondary);
 }
 
+.quest-info-section__text--multiline {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .quest-info-section__monsters {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

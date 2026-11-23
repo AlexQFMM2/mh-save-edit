@@ -49,6 +49,7 @@ export type P3QuestData = {
   source: P3QuestSource
   nativeId: number | null
   faintDeduction: number | null
+  goalJp: string
   descriptionCn: string | null
   descriptionJp: string
   failureCn: string | null

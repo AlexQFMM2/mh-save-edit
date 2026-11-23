@@ -45,4 +45,29 @@ describe('P3 quest catalog', () => {
     const item = call(catalogChannels.getItem, { gameId: 'mhp3', itemId: 10 })
     expect(item.relations.some((row: any) => row.sourceKind === 'quest' && row.relatedQuest.questKey === 'mhp3:q101')).toBe(true)
   })
+
+  it('projects the localized goal, Japanese fallback and source gaps through the existing IPC', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mhp3-quest-text-'))
+    const db = p3QuestFixture(join(dir, 'mhp3.sqlite'))
+    db.prepare("UPDATE p3_quests SET name_jp='テスト任務', goal_jp='原文目標', goal_cn='已审主目标', detail_json=json_set(detail_json,'$.descriptionCn','已审说明','$.textSource','reviewed') WHERE native_id=101").run()
+    db.prepare("UPDATE p3_quests SET name_jp='テスト配信', goal_jp='別の目的', goal_cn='テスト配信', quest_type_id=0, location_id=-1 WHERE native_id IS NULL").run()
+    for (const label of ['合成原生任务', 'テスト任務', '已审主目标', '原文目標']) {
+      db.prepare("INSERT INTO p3_quest_search_terms (quest_key,term_kind,label,normalized_text) VALUES ('mhp3:q101','name',?,?)").run(label, label)
+    }
+    db.close()
+    cleanup.push(() => rmSync(dir, { recursive: true, force: true }))
+    cleanup.push(registerCatalogIpc(dir))
+    const call = (channel: string, payload: unknown) => handlers.get(channel)!(null, payload)
+    const native = { gameId: 'mhp3', questKey: 'mhp3:q101' }
+    const reference = { gameId: 'mhp3', questKey: 'mhp3:ref:wiki:1:0:1' }
+    expect(call(catalogChannels.getQuest, native)).toMatchObject({ goalCn: '已审主目标', p3: { goalJp: '原文目標', descriptionCn: '已审说明' } })
+    expect(call(catalogChannels.getQuest, reference)).toMatchObject({ goalCn: '別の目的', p3: { source: { kind: 'reference' } } })
+    for (const query of ['已审主目标', '原文目標', 'テスト任務']) {
+      expect(call(catalogChannels.searchQuests, { gameId: 'mhp3', query }).items).toEqual([
+        expect.objectContaining({ questKey: native.questKey, goalCn: '已审主目标' }),
+      ])
+    }
+    expect(call(catalogChannels.searchQuests, { gameId: 'mhp3', locationId: -1 }).items[0].goalCn).toBe('別の目的')
+    expect(call(catalogChannels.getQuestFacets, 'mhp3').locations).toContainEqual(expect.objectContaining({ id: -1, nameCn: '地图编号未收录' }))
+  })
 })
