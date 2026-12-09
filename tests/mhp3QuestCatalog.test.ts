@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { p3QuestFixture } from './fixtures/p3QuestCatalog'
-import { P3QuestCatalogRepository } from '../api/catalog/p3QuestRepository'
+import { P3QuestCatalogRepository, p3MonsterQuestReferences } from '../api/catalog/p3QuestRepository'
 import { P3ItemCatalogRepository } from '../api/catalog/p3ItemRepository'
 import { questCatalogFiltersSchema, questIdentitySchema } from '../api/catalog/schemas'
 
@@ -44,6 +44,40 @@ describe('P3 quest catalog', () => {
     const call = (channel: string, payload: unknown) => handlers.get(channel)!(null, payload)
     const item = call(catalogChannels.getItem, { gameId: 'mhp3', itemId: 10 })
     expect(item.relations.some((row: any) => row.sourceKind === 'quest' && row.relatedQuest.questKey === 'mhp3:q101')).toBe(true)
+  })
+
+  it('corrects old basic reward labels without trusting unsupported reference time or fee', () => {
+    const db = p3QuestFixture()
+    cleanup.push(() => db.close())
+    db.prepare("UPDATE p3_quests SET system_key='guild', star=8, rank_key='g' WHERE native_id=101").run()
+    db.prepare(`INSERT INTO p3_quest_items VALUES(NULL,'mhp3:q101',20,'reward','0:32768',1,NULL,2,75,'fixed-first',NULL,'synthetic')`).run()
+    const repo = new P3QuestCatalogRepository(db)
+    expect(repo.searchQuests({ gameId: 'mhp3', rank: 'high' }).total).toBe(1)
+    const native = repo.getQuest({ gameId: 'mhp3', questKey: 'mhp3:q101' })!
+    expect(native.rewards.map(reward => reward.guaranteed)).toEqual([true, false])
+    const reference = repo.getQuest({ gameId: 'mhp3', questKey: 'mhp3:ref:wiki:1:0:1' })!
+    expect(reference).toMatchObject({ timeMinutes: null, fee: null })
+  })
+
+  it('groups configured monster roles and opens prerequisites through the isolated quest service', () => {
+    const db = p3QuestFixture()
+    cleanup.push(() => db.close())
+    const reference = 'mhp3:ref:wiki:1:0:1'
+    db.prepare("UPDATE meta SET value='mhp3-quests-v2' WHERE key='quest_schema'").run()
+    db.prepare(`INSERT INTO p3_quest_targets VALUES(NULL,'mhp3:q101',40,'large',0,1,'synthetic','{}')`).run()
+    db.prepare("UPDATE p3_quests SET detail_json=json_set(detail_json,'$.conditions',json(?)) WHERE quest_key=?").run(
+      JSON.stringify([{kind: 'any', text: '完成以下任一任务', questKeys: ['mhp3:q101']}]), reference)
+    db.prepare('INSERT INTO p3_quest_dependencies VALUES (?,?)').run(reference, 'mhp3:q101')
+    const repo = new P3QuestCatalogRepository(db)
+    expect(p3MonsterQuestReferences(db, 40)).toEqual([
+      expect.objectContaining({ questKey: 'mhp3:q101', p3Roles: expect.arrayContaining(['large', 'target']) }),
+    ])
+    expect(repo.getQuest({ gameId: 'mhp3', questKey: reference })?.p3?.conditionQuests).toEqual([
+      expect.objectContaining({ questKey: 'mhp3:q101' }),
+    ])
+    expect(repo.getQuest({ gameId: 'mhp3', questKey: 'mhp3:q101' })?.relations).toEqual([
+      expect.objectContaining({ direction: 'unlocks', quest: expect.objectContaining({ questKey: reference }) }),
+    ])
   })
 
   it('projects the localized goal, Japanese fallback and source gaps through the existing IPC', () => {

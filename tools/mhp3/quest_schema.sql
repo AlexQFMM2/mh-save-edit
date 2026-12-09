@@ -46,7 +46,7 @@ CREATE TABLE p3_quest_targets (
   row_id INTEGER PRIMARY KEY,
   quest_key TEXT NOT NULL REFERENCES p3_quests(quest_key),
   monster_id INTEGER NOT NULL REFERENCES p3_monsters(monster_id),
-  role TEXT NOT NULL CHECK(role IN ('target','large','small','extra','intruder')),
+  role TEXT NOT NULL CHECK(role IN ('target','large','small','extra','intruder','reference-appearance')),
   group_index INTEGER NOT NULL,
   slot INTEGER NOT NULL,
   source TEXT NOT NULL,
@@ -66,3 +66,10 @@ CREATE INDEX p3_quest_item_quest ON p3_quest_items(quest_key,item_kind,group_key
 CREATE INDEX p3_quest_target_monster ON p3_quest_targets(monster_id,quest_key);
 CREATE INDEX p3_quest_target_quest ON p3_quest_targets(quest_key,role,group_index,slot);
 CREATE INDEX p3_quest_search ON p3_quest_search_terms(normalized_text,quest_key);
+CREATE TABLE p3_quest_dependencies (
+  quest_key TEXT NOT NULL REFERENCES p3_quests(quest_key),
+  prerequisite_key TEXT NOT NULL REFERENCES p3_quests(quest_key),
+  PRIMARY KEY (quest_key, prerequisite_key),
+  CHECK (quest_key <> prerequisite_key)
+);
+CREATE INDEX p3_quest_prerequisite_lookup ON p3_quest_dependencies(prerequisite_key,quest_key);

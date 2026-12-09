@@ -2,13 +2,13 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { verifyPackagedRuntime } from '../tools/runtime/verifyPackagedRuntime.mjs'
+import { RUNTIME_DATA_FILES, verifyPackagedRuntime } from '../tools/runtime/verifyPackagedRuntime.mjs'
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'synthetic-runtime-copy-'))
   const source = path.join(root, 'source'), packaged = path.join(root, 'packaged')
   fs.mkdirSync(source); fs.mkdirSync(packaged)
-  for (const name of ['mh3g.sqlite', 'mh4g.sqlite', 'mhgu.sqlite', 'mhp2g.sqlite', 'item-terminology.sqlite', 'mhp2g-save-profile.json']) {
+  for (const name of ['mh3g.sqlite', 'mh4g.sqlite', 'mhgu.sqlite', 'mhp2g.sqlite', 'mhp3.sqlite', 'item-terminology.sqlite', 'mhp2g-save-profile.json', 'mhp3-save-profile.json']) {
     // These are synthetic bytes, not real SQLite/game data. The guard only
     // compares identity; the preceding runtime audit owns schema/evidence.
     const bytes = Buffer.from(`synthetic-${name}`)
@@ -19,12 +19,18 @@ function fixture() {
 }
 
 describe('packaged runtime identity guard', () => {
+  it('ships every audited runtime file through the electron-builder filter', () => {
+    const config = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+    const data = config.build.extraResources.find(entry => entry.from === 'data')
+    expect([...data.filter].sort()).toEqual([...RUNTIME_DATA_FILES].sort())
+  })
+
   it('checks all runtime data without loading an ABI-specific SQLite module', () => {
     const f = fixture()
-    try { expect(verifyPackagedRuntime(f.source, f.packaged).files.map(row => row.name)).toEqual(['mh3g.sqlite', 'mh4g.sqlite', 'mhgu.sqlite', 'mhp2g.sqlite', 'item-terminology.sqlite', 'mhp2g-save-profile.json']) }
+    try { expect(verifyPackagedRuntime(f.source, f.packaged).files.map(row => row.name)).toEqual(['mh3g.sqlite', 'mh4g.sqlite', 'mhgu.sqlite', 'mhp2g.sqlite', 'mhp3.sqlite', 'item-terminology.sqlite', 'mhp2g-save-profile.json', 'mhp3-save-profile.json']) }
     finally { fs.rmSync(f.root, { recursive: true, force: true }) }
   })
-  it.each(['mhp2g.sqlite', 'item-terminology.sqlite', 'mhp2g-save-profile.json'])('rejects missing or stale %s', name => {
+  it.each(['mhp2g.sqlite', 'mhp3.sqlite', 'item-terminology.sqlite', 'mhp2g-save-profile.json', 'mhp3-save-profile.json'])('rejects missing or stale %s', name => {
     const f = fixture()
     try {
       fs.appendFileSync(path.join(f.packaged, name), 'stale')

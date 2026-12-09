@@ -1,0 +1,6 @@
+.p3-quest-conditions { color: var(--global-theme-color-text-secondary); }
+.p3-quest-conditions__branch { margin-block: 8px; padding-inline-start: 12px; border-inline-start: 1px solid var(--global-theme-color-text-muted); }
+.p3-quest-conditions__branch > summary { cursor: pointer; color: var(--global-theme-color-text-primary); }
+.p3-quest-conditions__links { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 0; list-style: none; }
+.p3-quest-conditions__links button { border: 0; padding: 4px 0; background: transparent; color: var(--global-theme-color-text-primary); text-decoration: underline; cursor: pointer; }
+.p3-quest-conditions__source { color: var(--global-theme-color-text-muted); }

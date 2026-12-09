@@ -213,6 +213,7 @@ export type MonsterDrop = {
 export type QuestMonsterTarget = MonsterRelationTarget & { slot: number; sourceKind: string }
 export type QuestModifier = { markerId: number; nameCn: string; slot: number }
 export type MonsterQuestAppearance = QuestIdentity & {
+  p3Roles?: string[]
   dexId: number | null
   nativeId: string | null
   availability: QuestAvailability

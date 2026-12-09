@@ -1,0 +1,7 @@
+.p3-quest-training { color: var(--global-theme-color-text-secondary); }
+.p3-quest-training summary { cursor: pointer; color: var(--global-theme-color-text-primary); padding-block: 4px; }
+.p3-quest-training__equipment, .p3-quest-training__items { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0; list-style: none; }
+.p3-quest-training__equipment > div { display: flex; gap: 6px; }
+.p3-quest-training__equipment dd { margin: 0; }
+.p3-quest-training__items button { border: 0; padding: 4px 0; background: transparent; color: var(--global-theme-color-text-primary); text-decoration: underline; cursor: pointer; }
+.p3-quest-training__items span { color: var(--global-theme-color-data); }

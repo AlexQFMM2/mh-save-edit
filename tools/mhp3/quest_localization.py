@@ -24,15 +24,18 @@ def checksum(value):
     return hashlib.sha256(value).hexdigest()
 
 
-def read_inputs(research_root):
-    paths = {name: Path(research_root) / path for name, path in INPUTS.items()}
+def read_inputs(research_root, require_terminology=True):
+    paths = {name: Path(research_root) / path for name, path in INPUTS.items()
+             if name != 'terminology' or require_terminology}
     payloads = {name: path.read_bytes() for name, path in paths.items()}
     data = {name: json.loads(raw) for name, raw in payloads.items()}
+    hashes = {name: checksum(raw) for name, raw in payloads.items()}
+    if not require_terminology:
+        return data, hashes
     terms = paths['terminology'].with_name('terminology.sqlite')
     term_hash = checksum(terms.read_bytes())
     if term_hash != data['terminology']['outputs'][terms.name]:
         raise ValueError('GU terminology fingerprint mismatch')
-    hashes = {name: checksum(raw) for name, raw in payloads.items()}
     return data, {**hashes, 'guTerms': term_hash}
 
 

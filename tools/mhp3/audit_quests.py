@@ -8,11 +8,13 @@ from contextlib import closing
 from pathlib import Path
 
 if __package__:
+    from .quest_fields import QUEST_SCHEMA, QUEST_TABLES, condition_edges, native_goal_monsters, reference_numbers
     from .quest_localization import localized_terms, read_inputs, reviewed_input, sources
 else:
+    from quest_fields import QUEST_SCHEMA, QUEST_TABLES, condition_edges, native_goal_monsters, reference_numbers
     from quest_localization import localized_terms, read_inputs, reviewed_input, sources
 
-DISPLAY_COLUMNS = {'name_cn', 'goal_cn', 'goal_jp', 'location_name_cn', 'quest_type_name_cn', 'level_name_cn', 'detail_json'}
+DISPLAY_COLUMNS = {'name_cn', 'goal_cn', 'goal_jp', 'location_name_cn', 'quest_type_name_cn', 'detail_json'}
 DISPLAY_DETAIL = {'failureCn', 'failureJp', 'descriptionCn', 'descriptionJp', 'monsterTextCn', 'monsterTextJp',
                   'clientCn', 'clientJp', 'textSource', 'goals'}
 
@@ -36,7 +38,7 @@ def verify_invariants(previous, db):
     sql = f'SELECT {keys} FROM p3_quests ORDER BY quest_key'
     if previous.execute(sql).fetchall() != db.execute(sql).fetchall():
         raise ValueError('Quest identities or non-text fields changed')
-    for relation in ('p3_quest_items', 'p3_quest_targets'):
+    for relation in ('p3_quest_items', 'p3_quest_targets', 'p3_quest_dependencies'):
         if all_rows(previous, relation) != all_rows(db, relation):
             raise ValueError(f'Quest relationship changed: {relation}')
     stable_terms = """SELECT quest_key,term_kind,label FROM p3_quest_search_terms
@@ -82,10 +84,75 @@ def verify_localization(db, review):
             for field in sorted({name for name, _ in translated})}
 
 
+def verify_semantics(db, inputs=None):
+    details = {key: json.loads(raw) for key, raw in db.execute('SELECT quest_key, detail_json FROM p3_quests')}
+    regular = db.execute("SELECT quest_key, ordinal, draw_kind FROM p3_quest_items WHERE item_kind='reward' AND group_key='0:32768'").fetchall()
+    if any(draw != ('fixed-first' if ordinal == 0 else 'random') for _, ordinal, draw in regular):
+        raise ValueError('Basic quest reward guarantee differs from the native first draw')
+    if sum(ordinal == 0 for _, ordinal, _ in regular) != 331:
+        raise ValueError('Base reward groups do not cover the native task directory')
+    if db.execute("SELECT count(*) FROM p3_quests WHERE system_key='guild' AND rank_key != CASE WHEN star <= 5 THEN 'low' ELSE 'high' END").fetchone()[0]:
+        raise ValueError('Invalid guild rank')
+    edges = {(key, requirement) for key, detail in details.items() for requirement in condition_edges(detail['conditions'])}
+    if set(db.execute('SELECT quest_key, prerequisite_key FROM p3_quest_dependencies')) != edges:
+        raise ValueError('Task condition relationships differ from the displayed conditions')
+    armors = {key for key, in db.execute('SELECT armor_key FROM p3_skill_armors')}
+    weapons = {key for key, in db.execute('SELECT weapon_key FROM p3_weapons')}
+    items = {item for item, in db.execute('SELECT item_id FROM catalog_items')}
+    sets = 0
+    for detail in details.values():
+        training = detail['training']
+        if not training:
+            continue
+        for loadout in training['sets']:
+            sets += 1
+            card = loadout['weapon']
+            if f"mhp3:weapon:{card['nativeType']}:{card['nativeId']}" not in weapons:
+                raise ValueError('Missing training weapon')
+            if any(f"mhp3:armor:{armor['nativeType']}:{armor['nativeId']}" not in armors
+                   for armor in loadout['armors'] if armor['nativeId'] != 0):
+                raise ValueError('Missing training armor')
+            if any(item['itemId'] not in items for item in loadout['items']):
+                raise ValueError('Missing training item')
+    if sets != 52:
+        raise ValueError('Missing training equipment sets')
+    monsters = {monster for monster, in db.execute('SELECT monster_id FROM p3_monsters')}
+    configured = {(key, spawn['nativeMonsterId'], spawn['role'])
+                  for key, detail in details.items() for spawn in detail['spawns']
+                  if spawn['nativeMonsterId'] in monsters}
+    actual_links = set(db.execute("SELECT quest_key, monster_id, role FROM p3_quest_targets WHERE role IN ('large','small','extra','intruder')"))
+    if configured != actual_links:
+        raise ValueError('A native configured appearance lacks a reciprocal task relationship')
+    if inputs:
+        expected_keys = {f"mhp3:q{row['nativeId']}" for row in inputs['native']['quests'] if row['nativeId'] != 45001}
+        expected_keys.update(f"mhp3:ref:{row['sourceKey']}" for row in inputs['reference']['rows'])
+        if details.keys() != expected_keys:
+            raise ValueError('Task identity differs from the frozen directories')
+        for row in inputs['native']['quests']:
+            native = row['nativeId']
+            key = f'mhp3:q{native}'
+            if key not in details:
+                continue
+            expected = set(native_goal_monsters(row['infoHex']))
+            found = {monster for monster, in db.execute(
+                "SELECT monster_id FROM p3_quest_targets WHERE quest_key=? AND role='target'", (key,))}
+            if found != expected:
+                raise ValueError(f'Incorrect native goal relationships: {key}')
+        for row in inputs['reference']['rows']:
+            key = f"mhp3:ref:{row['sourceKey']}"
+            money_index = 6 if row['category'] == 'event' else 5
+            expected = reference_numbers(row['referenceBlock'][0]['cells'][money_index])
+            found = db.execute('SELECT reward, fee, time_minutes FROM p3_quests WHERE quest_key=?', (key,)).fetchone()
+            if found != (expected['reward'], expected['fee'], expected['timeMinutes']):
+                raise ValueError(f'Independent reference values differ from source: {key}')
+    return {'trainingSets': sets, 'conditionTasks': sum(bool(detail['conditions']) for detail in details.values()),
+            'spawns': sum(len(detail['spawns']) for detail in details.values())}
+
+
 def audit(base_file, delivery, previous=None, research_root=None, localization=None):
     base_file, delivery = map(Path, (base_file, delivery))
     manifest = json.loads((delivery / 'manifest.json').read_text())
-    if manifest.get('status') != 'success':
+    if manifest.get('status') != 'success' or manifest.get('schema') != QUEST_SCHEMA:
         raise ValueError('Quest delivery is not marked successful')
     if manifest['baseSha256'] != digest(base_file) or manifest['databaseSha256'] != digest(delivery / 'mhp3.sqlite'):
         raise ValueError('Quest delivery fingerprint mismatch')
@@ -95,6 +162,8 @@ def audit(base_file, delivery, previous=None, research_root=None, localization=N
             raise ValueError('SQLite integrity or foreign key check failed')
         original = {row[0]: row[1] for row in base.execute("SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
         for name, sql in original.items():
+            if name in QUEST_TABLES:
+                continue
             current = db.execute('SELECT sql FROM sqlite_master WHERE name=?', (name,)).fetchone()
             if not current or current[0] != sql:
                 raise ValueError(f'Existing table changed: {name}')
@@ -102,7 +171,12 @@ def audit(base_file, delivery, previous=None, research_root=None, localization=N
                 raise ValueError(f'Existing table contents changed: {name}')
         base_meta = dict(base.execute('SELECT * FROM meta'))
         new_meta = dict(db.execute('SELECT * FROM meta'))
-        if {key: val for key, val in new_meta.items() if key not in ('quest_schema','quest_data_version')} != base_meta:
+        if new_meta.get('quest_schema') != QUEST_SCHEMA:
+            raise ValueError('Missing P3 task data schema')
+        for catalog in (base_meta, new_meta):
+            for key in ('quest_schema', 'quest_data_version'):
+                catalog.pop(key, None)
+        if new_meta != base_meta:
             raise ValueError('Base catalog metadata changed')
         counts = {
             'quests': db.execute('SELECT count(*) FROM p3_quests').fetchone()[0],
@@ -111,17 +185,27 @@ def audit(base_file, delivery, previous=None, research_root=None, localization=N
             'rewards': db.execute("SELECT count(*) FROM p3_quest_items WHERE item_kind='reward'").fetchone()[0],
             'supplies': db.execute("SELECT count(*) FROM p3_quest_items WHERE item_kind='supply'").fetchone()[0],
             'targets': db.execute('SELECT count(*) FROM p3_quest_targets').fetchone()[0],
+            'dependencies': db.execute('SELECT count(*) FROM p3_quest_dependencies').fetchone()[0],
         }
         if counts != manifest['counts'] or counts['native'] != 331 or counts['reference'] != 66:
             raise ValueError(f'Quest counts mismatch: {counts}')
+        inputs = None
+        if research_root:
+            localized = 'localizationSha256' in manifest
+            inputs, input_hashes = read_inputs(research_root, require_terminology=localized)
+            for name, expected in manifest['inputs'].items():
+                actual = input_hashes.get(name) or digest(Path(research_root) / 'mhp3/quest-native-20261111' / name)
+                if actual != expected:
+                    raise ValueError(f'Frozen data changed: {name}')
+        result.update(verify_semantics(db, inputs))
+        if result['spawns'] != 10684:
+            raise ValueError('Unexpected number of spawn configurations')
         if 'localizationSha256' in manifest:
             if not all((previous, research_root, localization)) or manifest['localizationSha256'] != digest(localization):
-                raise ValueError('Localized audits require the previous database and matching frozen inputs')
+                raise ValueError('Localized audits require the unlocalized v2 candidate and matching frozen inputs')
             with readonly(previous) as old:
-                result['spawns'] = verify_invariants(old, db)
-                if result['spawns'] != 10684:
-                    raise ValueError('Unexpected number of spawn configurations')
-            inputs, input_hashes = read_inputs(research_root)
+                if verify_invariants(old, db) != result['spawns']:
+                    raise ValueError('Localized spawn data changed')
             confirmed = reviewed_input(localization, sources(inputs), input_hashes)
             result['localization'] = verify_localization(db, confirmed)
     return {'status': 'success', 'counts': counts, 'databaseSha256': manifest['databaseSha256'], **result}

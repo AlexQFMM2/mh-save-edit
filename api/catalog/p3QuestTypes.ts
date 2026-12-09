@@ -1,4 +1,4 @@
-import type { ItemIdentity, MonsterRelationTarget } from './types'
+import type { ItemIdentity, MonsterRelationTarget, QuestRelationTarget } from './types'
 
 export type P3QuestSourceKind = 'native' | 'reference'
 export type P3QuestSource = {
@@ -35,20 +35,25 @@ export type P3QuestSpawn = {
   rawHex: string
   runtimeGuarantee: 'configured' | 'conditional' | 'unknown'
 }
+export type P3QuestTrainingEquipment = {
+  nativeType: number
+  nativeId: number
+  name?: string
+}
+export type P3QuestTrainingItem = { slot: number; itemId: number; quantity: number; item?: P3QuestSupply['item'] }
 export type P3QuestTrainingSet = {
   ordinal: number
-  participantLimit: number
-  ratingSeconds: number[]
-  ratingPointsRaw: number[]
-  weapon: Record<string, number | string>
-  armors: Record<string, number | string>[]
-  items: { slot: number; itemId: number; quantity: number }[]
-  charmStatus: 'native-instance-unresolved'
+  weapon: P3QuestTrainingEquipment
+  armors: P3QuestTrainingEquipment[]
+  items?: P3QuestTrainingItem[]
+  inventory?: P3QuestTrainingItem[]
 }
 export type P3QuestData = {
   source: P3QuestSource
   nativeId: number | null
   faintDeduction: number | null
+  points?: number | null
+  dataset?: 'v1' | 'v2'
   goalJp: string
   descriptionCn: string | null
   descriptionJp: string
@@ -59,11 +64,13 @@ export type P3QuestData = {
   monsterTextCn: string | null
   monsterTextJp: string
   textSource: 'reviewed' | 'native-jp'
-  participationRestrictions: string[]
+  participationRestrictions: number[]
   goals: P3QuestCondition[]
   conditions: P3QuestCondition[]
+  conditionQuests?: QuestRelationTarget[]
+  conditionMonsters?: MonsterRelationTarget[]
   supplies: P3QuestSupply[] | null
   spawns: P3QuestSpawn[]
-  training: { participantLimit: number; sets: P3QuestTrainingSet[] } | null
+  training: { participantLimit: number; ratingSeconds?: number[]; sets: P3QuestTrainingSet[] } | null
   notes: string[]
 }

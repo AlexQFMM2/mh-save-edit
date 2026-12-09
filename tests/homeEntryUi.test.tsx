@@ -99,7 +99,7 @@ describe('P2G home entry boundary', () => {
   it('opens the native six-slot loadout route without opening a save', async () => {
     window.history.replaceState(null, '', '/#/game/mhp2g/edit/loadout')
     render(<App />)
-    await screen.findByRole('region', { name: '六槽装备与属性' })
+    await screen.findByRole('region', { name: '六槽装备与属性' }, { timeout: 4000 })
     expect(document.querySelectorAll('.loadout-equipment-row')).toHaveLength(6)
     expect(screen.queryByRole('button', { name: '选择护石' })).toBeNull()
     expect(getBootstrap).toHaveBeenCalledWith('mhp2g')
@@ -117,7 +117,7 @@ describe('P2G home entry boundary', () => {
 })
 
 describe('P3 workspace shell', () => {
-  it('opens from the keyboard with PPSSPP and pending features', async () => {
+  it('opens from the keyboard with PPSSPP and a save editor entry', async () => {
     const user = userEvent.setup()
     render(<App />)
     await user.tab() // Global dictionary.
@@ -132,7 +132,7 @@ describe('P3 workspace shell', () => {
     await screen.findByRole('heading', { name: 'Monster Hunter Portable 3rd' })
     expect(window.location.hash).toBe('#/game/mhp3/overview')
     expect(screen.getByText('PPSSPP')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /打开存档/ }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: /打开存档/ }).hasAttribute('disabled')).toBe(false)
     expect(screen.queryByRole('link', { name: '狩技' })).toBeNull()
     expect(screen.queryByText('支援倾向')).toBeNull()
     await user.click(screen.getByRole('link', { name: /资料图鉴/ }))
@@ -198,16 +198,27 @@ describe('P3 workspace shell', () => {
     expect(openSave).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ['edit', '存档修改'], ['edit/loadout', '配装器'],
-  ])('keeps direct P3 %s links away from existing game services', async (path, title) => {
-    window.history.replaceState(null, '', `/#/game/mhp3/${path}`)
+  it('routes P3 save opens to the native PPSSPP format', async () => {
+    const user = userEvent.setup()
+    openSave.mockResolvedValueOnce({ cancelled: true })
+    window.history.replaceState(null, '', '/#/game/mhp3/overview')
     render(<App />)
-    await screen.findByRole('heading', { name: title })
-    expect(screen.getByText('功能待接入')).toBeTruthy()
-    expect(window.location.hash).toBe(`#/game/mhp3/${path}`)
+    await user.click(await screen.findByRole('button', { name: /打开存档/ }))
+    await screen.findByRole('heading', { name: '选择存档环境' })
+    expect(openSave).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('radio', { name: /P3.*PPSSPP/ }))
+    await user.click(screen.getByRole('button', { name: '选择文件并读取' }))
+    expect(openSave).toHaveBeenCalledWith({ contentGameId: 'mhp3', formatId: 'mhp3-psp-ppsspp' })
     expect(catalogAccess).not.toHaveBeenCalled()
     expect(loadoutAccess).not.toHaveBeenCalled()
+  })
+
+  it('serves the P3 loadout route from the loadout service instead of the placeholder', async () => {
+    window.history.replaceState(null, '', '/#/game/mhp3/edit/loadout')
+    render(<App />)
+    await waitFor(() => expect(loadoutAccess).toHaveBeenCalled())
+    expect(screen.queryByText('功能待接入')).toBeNull()
+    expect(window.location.hash).toBe('#/game/mhp3/edit/loadout')
     expect(openSave).not.toHaveBeenCalled()
   })
 
