@@ -5,6 +5,7 @@ import { P3DecorationCatalogRepository } from '../catalog/p3DecorationRepository
 import { P3ItemCatalogRepository } from '../catalog/p3ItemRepository'
 import { P3SkillCatalogRepository } from '../catalog/p3SkillRepository'
 import { P3WeaponCatalogRepository } from '../catalog/p3WeaponRepository'
+import { charmIconPath } from '../save/catalogIconPaths'
 import { p3ArmorCandidate, p3WeaponCandidate } from './p3Candidates'
 import { checkP3Charm, P3_CHARM_RANK_MAX, P3_CHARM_RANK_SCALE, type P3CharmGradeRule, type P3CharmRules, type P3CharmSlotRow } from './p3CharmRules'
 import type {
@@ -69,7 +70,7 @@ export class P3LoadoutCatalogRepository {
   }
 
   private charmClasses(rules: P3CharmRules): LoadoutCharmClass[] {
-    return rules.grades.map(rule => ({ classId: rule.grade, nameCn: rule.nameCn, nameEn: '', maxSlots: 3, iconPath: null }))
+    return rules.grades.map(rule => ({ classId: rule.grade, nameCn: rule.nameCn, nameEn: '', maxSlots: 3, iconPath: charmIconPath('mhp3', rule.grade) }))
   }
 
   private charmRanges(rules: P3CharmRules): LoadoutCharmRange[] {

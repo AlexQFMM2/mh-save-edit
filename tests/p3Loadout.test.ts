@@ -55,6 +55,8 @@ describe('P3 loadout repository and calculation', () => {
     expect(bootstrap.dataVersion).toMatch(/^[0-9a-f]{16}$/)
     expect(bootstrap.skills.map(skill => skill.skillId)).toEqual([1, 2, 3])
     expect(bootstrap.charmClasses).toHaveLength(7)
+    expect(new Set(bootstrap.charmClasses.map(value => value.iconPath)).size).toBe(7)
+    expect(bootstrap.charmClasses.every(value => /^catalog\/icons\/[a-f0-9]{64}\.png$/.test(value.iconPath ?? ''))).toBe(true)
     expect(bootstrap.charmRanges.length).toBeGreaterThan(0)
     const snapshot = repo.getSnapshot()
     expect(snapshot.weapons.length).toBeGreaterThan(0)

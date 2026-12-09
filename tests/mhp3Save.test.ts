@@ -115,7 +115,10 @@ describe('P3 save format', () => {
     expect(cell(1).recordHex.slice(8, 12)).toBe('21a2')
     t.apply({ kind: 'set-p3-equipment', slot: 3, changes: { selection: { kind: 'charm' },
       charm: { grade: 4, slots: 2, skill1Id: 3, skill1Points: 7, skill2Id: 2, skill2Points: -8 }, decorations: [826] } })
-    expect(cell(3)).toMatchObject({ kind: 'charm', charmGrade: 4, slots: 2, skill2Points: -8 })
+    expect(cell(3)).toMatchObject({
+      kind: 'charm', charmGrade: 4, slots: 2, skill2Points: -8,
+      iconPath: 'catalog/icons/5352ed03a672951ed7fbf7797fbeb0557035b51b784eae64dc3abb1a27f05db0.png',
+    })
     expect(readP3Charm(Buffer.from(cell(3).recordHex, 'hex')).skill1Points).toBe(7)
     t.apply({ kind: 'swap-box-slots', domain: 'hunter-equipment', sourceSlot: 3, targetSlot: 100 })
     expect(t.service.getSection({ ...t.identity(), section: 'equipment-box', query: '女王护石' })).toMatchObject({ page: 1, matchingSlots: [100] })

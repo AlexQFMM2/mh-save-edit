@@ -126,6 +126,7 @@ describe('P3 workspace shell', () => {
     const card = screen.getByRole('button', { name: '选择 Monster Hunter Portable 3rd' })
     expect(document.activeElement).toBe(card)
     expect(card.querySelector('img')?.getAttribute('src')).toContain('home/p3-post.png')
+    expect(card.textContent).not.toMatch(/已接入|待接入/)
     // AnimatePresence keeps the previous game's backdrop until its exit finishes.
     await waitFor(() => expect(document.querySelector('.guild-backdrop__game-image')?.getAttribute('style')).toContain('home/p3-bg.webp'))
     await user.keyboard('{Enter}')

@@ -6,6 +6,7 @@ import { P3DecorationCatalogRepository } from '../../catalog/p3DecorationReposit
 import { P3ItemCatalogRepository } from '../../catalog/p3ItemRepository'
 import { P3SkillCatalogRepository } from '../../catalog/p3SkillRepository'
 import { P3WeaponCatalogRepository } from '../../catalog/p3WeaponRepository'
+import { charmIconPath } from '../catalogIconPaths'
 import type { SaveDocumentAdapter } from '../adapters/types'
 import type { P3EquipmentChanges, SaveDiagnostic, SaveEquipmentCell } from '../types'
 import { P3_CHARM_GRADES, P3_CHARM_TYPE, p3EquipmentKey, p3WeaponBoostMask, readP3Charm, writeP3Charm } from './equipment'
@@ -72,6 +73,9 @@ export class P3SaveCatalog {
     const armor = entry && 'armorKey' in entry ? entry : null
     const weapon = entry && 'weaponKey' in entry ? entry : null
     const grade = cell.charmGrade == null ? undefined : P3_CHARM_GRADES[cell.charmGrade]
+    const iconPath = cell.kind === 'charm' && cell.charmGrade != null
+      ? charmIconPath('mhp3', cell.charmGrade)
+      : entry?.iconPath ?? null
     const slots = entry?.slots ?? cell.slots
     const diagnostics: SaveDiagnostic[] = []
     const warn = (code: string, message: string) => diagnostics.push({ code, path: `equipment.${cell.slot}`, severity: 'warning', message })
@@ -93,7 +97,7 @@ export class P3SaveCatalog {
       ...cell, slots, upgrade: entry ? cell.upgrade : undefined,
       nameCn: cell.empty ? '空格' : entry?.nameCn ?? grade ?? `未知装备 #${cell.saveType}:${cell.saveId}`,
       nameEn: entry?.nameEn ?? '', typeNameCn: weapon?.typeNameCn ?? (armor ? partNames[armor.part] : grade ? '护石' : ''),
-      iconPath: entry?.iconPath ?? null, armorKey: armor?.armorKey ?? null, weaponKey: weapon?.weaponKey ?? null,
+      iconPath, armorKey: armor?.armorKey ?? null, weaponKey: weapon?.weaponKey ?? null,
       armorDexId: null, palicoEquipmentId: null, decorationLabels,
       skill1NameCn: skillName(cell.skill1Id), skill2NameCn: skillName(cell.skill2Id), diagnostics,
     }

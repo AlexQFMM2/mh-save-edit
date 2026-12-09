@@ -21,7 +21,19 @@ const sets: Record<GameId, IconSet> = {
   },
 }
 
-export function charmIconPath(gameId: GameId, classId: number): string | null {
+// P3 equipment type 101 draws descriptor 72 with the palette for its zero-based grade.
+const p3CharmIcons = [
+  '1714299fcd56081bc09d001caa71a5fe47c319bc2f51e2e8ad21f4c54cbc897b',
+  'a05c51e19156b4913ce69d78bde4bd866a2fa85553912ec342119f1f88c7f6f5',
+  '6084f8f522e234413b355a5c4ea3ed9a3e325dab143a8879c0b1dc0a10bae43d',
+  '4dbe4c8c72d2786c438cd66c2caa522ed764ff0c9d3c4003c4d70de7330cead5',
+  '5352ed03a672951ed7fbf7797fbeb0557035b51b784eae64dc3abb1a27f05db0',
+  '21fb2a05db7b88b7cdf323aae61e5db786b8ed1a1f24a7686302ccd16d17b0e1',
+  '2c6a4c943bde6d2c21e9609d32341dcac1b15eac745a5f528f47e3c343831553',
+].map(icon)
+
+export function charmIconPath(gameId: GameId | 'mhp3', classId: number): string | null {
+  if (gameId === 'mhp3') return p3CharmIcons[classId] ?? null
   const values = sets[gameId]?.charms
   return values?.[Math.min(Math.max(classId, 1), values.length) - 1] ?? null
 }

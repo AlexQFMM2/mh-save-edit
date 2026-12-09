@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'motion/react'
-import { hasRuntimeWorkspace, type GameVersionDefinition } from '../../data/gameVersions'
+import type { GameVersionDefinition } from '../../data/gameVersions'
 import { assetUrl } from '../../lib/assetUrl'
 import { PlatformBadgeList } from '../PlatformBadgeList/PlatformBadgeList'
 import './GameVersionCard.css'
@@ -40,7 +40,6 @@ export function GameVersionCard({ game, selected, onSelect, onPreviewChange }: G
       <span className="game-version-card__copy">
         <span className="game-version-card__title">{game.title}</span>
         <span className="game-version-card__subtitle">{game.subtitle}</span>
-        {!hasRuntimeWorkspace(game) && <span className="game-version-card__status">{game.id === 'mhp3' ? '道具／装饰品已接入' : '功能待接入'}</span>}
       </span>
     </motion.button>
   )
