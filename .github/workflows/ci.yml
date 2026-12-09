@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 env:
-  RUNTIME_ASSETS_SHA256: 784bed2025616e85e2b840fe132af39f32bafde5b68ae4d546f6d699411b3d06
+  RUNTIME_ASSETS_SHA256: d43aaac35f7103d7366b19248739c9c774249a9e4bf3354593d7cdb5582b69fe
 
 jobs:
   check:
@@ -43,19 +43,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p .runtime-assets
-          gh release download runtime-assets-v9 \
+          gh release download runtime-assets-v10 \
             --repo AlexQFMM2/mh-save-edit \
-            --pattern mh-save-edit-runtime-assets-v9.zip \
+            --pattern mh-save-edit-runtime-assets-v10.zip \
             --dir .runtime-assets
-          echo "$RUNTIME_ASSETS_SHA256  .runtime-assets/mh-save-edit-runtime-assets-v9.zip" | sha256sum --check
-          unzip -q -o .runtime-assets/mh-save-edit-runtime-assets-v9.zip
+          echo "$RUNTIME_ASSETS_SHA256  .runtime-assets/mh-save-edit-runtime-assets-v10.zip" | sha256sum --check
+          unzip -q -o .runtime-assets/mh-save-edit-runtime-assets-v10.zip
           node tools/repair_runtime_catalog.mjs
           for database in mh3g.sqlite mh4g.sqlite mhgu.sqlite mhp2g.sqlite mhp3.sqlite item-terminology.sqlite; do
             test "$(head -c 15 "data/$database")" = "SQLite format 3"
           done
           test -f data/mhp2g-save-profile.json
           test -f data/mhp3-save-profile.json
-          test "$(find ui/public/assets/catalog/icons -maxdepth 1 -type f -name '*.png' | wc -l)" -eq 2874
+          test "$(find ui/public/assets/catalog/icons -maxdepth 1 -type f -name '*.png' | wc -l)" -eq 2881
       - run: pnpm data:audit:runtime
       - run: pnpm typecheck
       - name: Test without private manifest snapshots
@@ -117,14 +117,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory -Path .runtime-assets -Force | Out-Null
-          gh release download runtime-assets-v9 `
+          gh release download runtime-assets-v10 `
             --repo AlexQFMM2/mh-save-edit `
-            --pattern mh-save-edit-runtime-assets-v9.zip `
+            --pattern mh-save-edit-runtime-assets-v10.zip `
             --dir .runtime-assets
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $archiveHash = (Get-FileHash .runtime-assets/mh-save-edit-runtime-assets-v9.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $archiveHash = (Get-FileHash .runtime-assets/mh-save-edit-runtime-assets-v10.zip -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($archiveHash -ne $env:RUNTIME_ASSETS_SHA256) { throw 'Runtime archive identity mismatch' }
-          & 7z x .runtime-assets/mh-save-edit-runtime-assets-v9.zip `
+          & 7z x .runtime-assets/mh-save-edit-runtime-assets-v10.zip `
             "-o$PWD" `
             -y
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -146,7 +146,7 @@ jobs:
           $unexpectedDatabases = Get-ChildItem data -Filter *.sqlite -File | Where-Object Name -NotIn $expectedDatabases
           if ($unexpectedDatabases.Count -gt 0) { throw 'Unexpected runtime database found' }
           $icons = @(Get-ChildItem ui/public/assets/catalog/icons -Filter *.png -File)
-          if ($icons.Count -ne 2874) { throw "Expected 2874 catalog icons, found $($icons.Count)" }
+          if ($icons.Count -ne 2881) { throw "Expected 2881 catalog icons, found $($icons.Count)" }
           if (!(Test-Path data/mhp2g-save-profile.json -PathType Leaf)) { throw 'Missing P2G save format profile' }
           if (!(Test-Path data/mhp3-save-profile.json -PathType Leaf)) { throw 'Missing P3 save format profile' }
           if (!(Test-Path build/app-icon.ico -PathType Leaf)) { throw 'Missing Windows application icon' }

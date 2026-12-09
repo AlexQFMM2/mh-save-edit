@@ -110,5 +110,6 @@
 - 2026-10-08 的公开授权取代此前三作运行资产的私有预览限制：`data/mh3g.sqlite`、`mh4g.sqlite`、`mhgu.sqlite`、对应内容哈希 PNG 及 `build/app-icon.ico`／`app-icon.png` 可用于独立运行资产 Release 与 Windows 包，公开 Actions 可下载用于测试／打包；仍不进入 Git 历史。
 - 2026-10-13 增加 `data/mhp2g.sqlite`、`item-terminology.sqlite`、`mhp2g-save-profile.json` 及 P2G 内容哈希 PNG。后续作品／新增内容不自动继承该授权，原始 Dex／ROM／GMD、研究输入与用户状态始终不在此范围。
 - 2026-11-23 增加 `data/mhp3.sqlite`、`mhp3-save-profile.json` 及 P3 内容哈希 PNG 图标（运行资源 v7），可用于独立运行资产 Release 与 Windows 包，公开 Actions 可下载用于测试／打包；仍不进入 Git 历史。
+- 2026-12-09 增加 P3 七档护石的内容哈希 PNG（运行资源 v10），授权用于独立运行资产 Release、Windows 包和公开 Actions 测试／打包，仍不进入 Git 历史。
 - 2026-12-09 授权 v0.1.18 与运行资源 v9 公开发行。本次新增授权限于随包提供经核验的 P3 任务图鉴 `data/mhp3.sqlite`，其余文件沿用 v8 白名单。
 - 已单独获准提交的首页素材为 `ui/public/assets/home/p3-post.png`、`p3-bg.webp`；该授权只覆盖这两个文件，不扩大为 P3 其余图片或原始解包资料的发布授权。

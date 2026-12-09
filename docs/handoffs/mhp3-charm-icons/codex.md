@@ -8,8 +8,10 @@
 
 P3 原版穿戴界面为类型 101 选择描述符 72，用装备记录中的品级选择调色板。使用已核实的原版 UI 图集、原版配色和两套独立像素解码复核，七档均为 24×24。只读探针保存在 `../research/mhp3/charm-icons-20261209-WQstcG/`。本地显示所需的七张内容哈希 PNG 与验证 manifest 保存在 `../research/generated/mh-save-edit/mhp3-charm-icons-20261209-ZemWPA/`，七张图已核对并放入忽略的 `ui/public/assets/catalog/icons/`。
 
-v0.1.18 随包的 v9 ZIP 尚无这七张 PNG。包含本修复的后续 Windows 版本需要把它们纳入已获授权的运行资源包，并调整资产总数与固定哈希。源码中的旧资料回退继续使用通用图标。
+v0.1.19 选用[运行资源 v10](../../releases/runtime-assets-v10.md)。从已经公开的 v9 ZIP 追加获准公开的七张 PNG，逐字节确认 v9 的 2,884 个文件保持一致。源代码仍可在图标缺失时显示通用图标。上一版的程序和资料仍对应 [v0.1.18](../../releases/v0.1.18.md) 与[运行资源 v9](../../releases/runtime-assets-v9.md)。
 
 ## 验证
 
 类型检查、生产构建通过。六份 Vitest 中 52 项通过、1 项条件样本跳过。Linux Electron 用既有 P3 存档副本在 1440×900 和 1024×768 核对首页、装备箱第二页 31 个护石图标及龙之护石详情，配装资料的七个图标全部能加载。副本中的 BIN 和 SFO 哈希通过前后比对。验证脚本、日志与截图在 `../test/mh-save-edit/mhp3-charm-icons/verification-20261209-Gj8CIh/`。
+
+发行前对 `8783c34..a341242` 单代理自审。装备箱和配装共用品级映射，原有各作的图标选择路径和 P3 存档写入路径保持原行为。首页删除的状态行仅在 P3 卡片可达。公共运行资源测试核对七档图标的文件及 SHA-256，发行证据记录在 `../test/mh-save-edit/mhp3-charm-icons/`。

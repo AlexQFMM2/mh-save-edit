@@ -2,7 +2,7 @@
 
 基于 React、Electron 和 TypeScript 的离线 Monster Hunter 图鉴、配装器与存档编辑器，支持 MHP2G、MHP3、MH3G、MH4G 和 MHGU／XX。
 
-**当前应用版本为 v0.1.18。** MHP3 任务图鉴随包开放，内置运行资源 v9。 [Windows 下载](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/v0.1.18) · [版本说明](docs/releases/v0.1.18.md)
+**当前应用版本为 v0.1.19。** 修复 MHP3 装备箱和配装中的护石图标，内置运行资源 v10。 [Windows 下载](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/v0.1.19) · [版本说明](docs/releases/v0.1.19.md)
 
 **PPSSPP 中文插件：[test.4](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/mhp2g-zh-v0.1.0-test.4)**。与图鉴同步装饰品译名及相关教程／对白，单独安装到 PPSSPP 记忆棒目录；用于日文原版 MHP2G。安装方法与测试范围见该 Release。
 
@@ -66,7 +66,7 @@ P3 支持金钱、道具箱与猎人装备箱，开放两个箱域的物理换�
 
 ### 从源码运行
 
-需要 **Node.js 22、pnpm 11**。在项目根目录下载[运行资源 v9](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/runtime-assets-v9)，按原目录结构解压。该包无需密码，包含：
+需要 **Node.js 22、pnpm 11**。在项目根目录下载[运行资源 v10](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/runtime-assets-v10)，按原目录结构解压。该包无需密码，包含：
 
 ```text
 data/mh3g.sqlite

@@ -1,9 +1,11 @@
 import Database from 'better-sqlite3'
-import { existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { P2gLoadoutCatalogRepository } from '../api/loadout/p2gRepository'
 import { P3QuestCatalogRepository } from '../api/catalog/p3QuestRepository'
+import { charmIconPath } from '../api/save/catalogIconPaths'
 import { readP2gProfile } from '../api/save/p2g/profile'
 import { readP3SaveProfile } from '../api/save/p3/profile'
 import { p2gEquipmentKey, p2gSaveIdentity } from '../api/save/p2g/identity'
@@ -58,6 +60,16 @@ describe('public runtime assets', () => {
         expect(existsSync(path.join(assetRoot, 'ui/public/assets', icon.replace(/^\/assets\//, '')))).toBe(true)
       }
     } finally { db.close() }
+  })
+
+  it('ships the icon for each native P3 charm grade', () => {
+    const icons = Array.from({ length: 7 }, (_, grade) => charmIconPath('mhp3', grade))
+    expect(new Set(icons).size).toBe(7)
+    for (const icon of icons) {
+      expect(icon).toMatch(/^catalog\/icons\/[a-f0-9]{64}\.png$/)
+      const bytes = readFileSync(path.join(assetRoot, 'ui/public/assets', icon!))
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(path.basename(icon!, '.png'))
+    }
   })
 
   it('ships the updated P3 quest catalog through the public runtime archive', () => {
