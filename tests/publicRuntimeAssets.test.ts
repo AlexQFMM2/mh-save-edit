@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { P2gLoadoutCatalogRepository } from '../api/loadout/p2gRepository'
+import { P3QuestCatalogRepository } from '../api/catalog/p3QuestRepository'
 import { readP2gProfile } from '../api/save/p2g/profile'
 import { readP3SaveProfile } from '../api/save/p3/profile'
 import { p2gEquipmentKey, p2gSaveIdentity } from '../api/save/p2g/identity'
@@ -23,7 +24,7 @@ describe('public runtime assets', () => {
     for (let i = 0; i < 256; i++) expect(profile.decode[profile.encode[i]]).toBe(i)
   })
 
-  it('binds the terminology dictionary to the exact identities of all four catalogs', () => {
+  it('binds the terminology dictionary to the exact identities of all five catalogs', () => {
     const dictionary = open('item-terminology')
     try {
       expect(dictionary.pragma('integrity_check', { simple: true })).toBe('ok')
@@ -56,6 +57,19 @@ describe('public runtime assets', () => {
         expect(icon).toMatch(/^\/assets\/catalog\/icons\/[a-f0-9]{64}\.png$/)
         expect(existsSync(path.join(assetRoot, 'ui/public/assets', icon.replace(/^\/assets\//, '')))).toBe(true)
       }
+    } finally { db.close() }
+  })
+
+  it('ships the updated P3 quest catalog through the public runtime archive', () => {
+    const db = open('mhp3')
+    try {
+      expect(db.prepare("SELECT value FROM meta WHERE key='quest_schema'").get()).toEqual({ value: 'mhp3-quests-v2' })
+      const quests = new P3QuestCatalogRepository(db)
+      expect(quests.searchQuests({ gameId: 'mhp3' }).total).toBe(397)
+      const challenge = quests.getQuest({ gameId: 'mhp3', questKey: 'mhp3:ref:wiki:283:0:15' })
+      expect(challenge).toMatchObject({ timeMinutes: 30, fee: 0, p3: { source: { kind: 'reference' } } })
+      const training = quests.getQuest({ gameId: 'mhp3', questKey: 'mhp3:q20201' })
+      expect(training?.p3?.training?.sets).toHaveLength(5)
     } finally { db.close() }
   })
 

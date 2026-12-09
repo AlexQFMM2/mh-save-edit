@@ -2,6 +2,8 @@
 
 P3 任务图鉴使用独立的 `QuestCatalogGameId` 和 `P3QuestCatalogRepository`。原生任务键为 `mhp3:q<原生ID>`，活动／挑战参考键为 `mhp3:ref:wiki:<页>:<表>:<行>`。任务键保持稳定，中文译名用于显示和搜索。
 
+v0.1.18 的 Windows 包已内置 P3 任务图鉴。源码开发可使用 [运行资源 v9](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/runtime-assets-v9)。
+
 ## 覆盖范围
 
 - 331 个本体任务，另有 52 条活动和 14 条挑战独立资料。本体覆盖村、集会浴场、温泉、饮料和训练。任务页显示中日文目标、地图、位阶、参加限制和有据数值。

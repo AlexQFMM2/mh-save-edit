@@ -1,20 +1,20 @@
 # MH Save Editor
 
-基于 React + Electron + TypeScript 的离线 Monster Hunter 图鉴、配装器与存档编辑器，当前维护 MHP2G、MH3G、MH4G、MHGU/XX 四套内容资料，并提供本地 P3 道具、装饰品、技能、防具、武器与怪物图鉴。
+基于 React、Electron 和 TypeScript 的离线 Monster Hunter 图鉴、配装器与存档编辑器，支持 MHP2G、MHP3、MH3G、MH4G 和 MHGU／XX。
 
-**当前应用版本：[v0.1.14](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/v0.1.14)**。本版复核全部 168 颗 P2G 装饰品，更新 50 个显示名并保留旧名搜索，内置运行资源 v6 和配套词典，详见[更新说明](docs/releases/v0.1.14.md)。
+**当前应用版本为 v0.1.18。** MHP3 任务图鉴随包开放，内置运行资源 v9。 [Windows 下载](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/v0.1.18) · [版本说明](docs/releases/v0.1.18.md)
 
 **PPSSPP 中文插件：[test.4](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/mhp2g-zh-v0.1.0-test.4)**。与图鉴同步装饰品译名及相关教程／对白，单独安装到 PPSSPP 记忆棒目录；用于日文原版 MHP2G。安装方法与测试范围见该 Release。
 
-**维护与交接说明更新于 2026-10-24。** P2G 七类图鉴、六槽手动／自动配装及 PPSSPP 存档编辑已交付，用户修改实测已通过；本次又确认中文插件的任务、保存重开、停用／恢复实测通过，见[P2G 验收记录](plan/archive/2026-10-24/mhp2g-records/acceptance.md)。五份 P2G 计划已按交付范围[归档](plan/archive/2026-10-24/README.md)，未知资源覆盖等限制仍明确保留。公开应用／运行资源／插件为 v0.1.14／v6／test.4；奇怪龙命名修订源码纳入本次提交，test.5 运行包仍为本地成果，尚未新增发布，详见[P2G 中文资料](docs/mhp2g/localization.md)。
+**维护与交接说明更新于 2026-10-24。** P2G 七类图鉴、六槽手动／自动配装及 PPSSPP 存档编辑已交付，用户修改实测已通过；本次又确认中文插件的任务、保存重开、停用／恢复实测通过，见[P2G 验收记录](plan/archive/2026-10-24/mhp2g-records/acceptance.md)。五份 P2G 计划已按交付范围[归档](plan/archive/2026-10-24/README.md)，未知资源覆盖等限制仍明确保留。该阶段的公开应用／运行资源／插件为 v0.1.14／v6／test.4；奇怪龙命名修订源码纳入本次提交，test.5 运行包仍为本地成果，尚未新增发布，详见[P2G 中文资料](docs/mhp2g/localization.md)。
 
-P3 已接入 **PPSSPP 工作区与本地道具、装饰品、技能、防具、武器、怪物图鉴**。防具保留 1,131 条原生身份，默认显示 1,106 件正常条目，支持套装／单件、属性、制作材料与费用、中文检索及技能／道具双向关联；24 件特殊用途和 1 件取得未确认可单独筛选。武器图鉴已本地安装12类、987把武器，支持列表／派生、基础与强化／部件对照、专属详情及材料与弹瓶双向关系；配装及插件仍待专项。防具与武器成果已本地安装，并按追加授权交付 GitHub 源码。怪物图鉴已本地安装：默认 60 条（40 大型＋20 小型），另有 5 条扩展，提供肉质、异常／控制、1,960 条掉落及 598 条出没观察，支持道具双向关联；无法证实的值保留未知，出没为预览而非完整任务图鉴。怪物源码已保存于 `a4e0b44`，已纳入 `release` 基线。接手先读 [P3 怪物交接](plan/mhp3-monster-catalog/handoff.md)、[怪物数据与恢复](docs/development/mhp3-monster-catalog.md)，武器阶段见 [交接](plan/mhp3-weapon-catalog/handoff.md)、[武器数据与构建](docs/development/mhp3-weapon-catalog.md)，防具阶段见[交接](plan/mhp3-armor-catalog/handoff.md)，前序见[技能交接](plan/mhp3-skill-catalog/handoff.md)和[原生研究边界](plan/mhp3-investigation/handoff.md)。既有作品按具体问题维护；跨作品统一业务数据重构仍不恢复。[道具译名词典](docs/item-terminology.md)共享有依据的用词，各作编号、数值、关系与存档格式独立维护。
+P3 已接入 **PPSSPP 工作区与本地道具、装饰品、技能、防具、武器、怪物图鉴**。防具保留 1,131 条原生身份，默认显示 1,106 件正常条目，支持套装／单件、属性、制作材料与费用、中文检索及技能／道具双向关联；24 件特殊用途和 1 件取得未确认可单独筛选。武器图鉴已本地安装12类、987把武器，支持列表／派生、基础与强化／部件对照、专属详情及材料与弹瓶双向关系；配装与日版 PPSSPP 存档编辑已开放。防具与武器成果已本地安装，并按追加授权交付 GitHub 源码。怪物图鉴已本地安装：默认 60 条（40 大型＋20 小型），另有 5 条扩展，提供肉质、异常／控制、1,960 条掉落及 598 条出没观察，支持道具双向关联；无法证实的值保留未知。怪物源码已保存于 `a4e0b44`，已纳入 `release` 基线。接手先读 [P3 怪物交接](plan/mhp3-monster-catalog/handoff.md)、[怪物数据与恢复](docs/development/mhp3-monster-catalog.md)，武器阶段见 [交接](plan/mhp3-weapon-catalog/handoff.md)、[武器数据与构建](docs/development/mhp3-weapon-catalog.md)，防具阶段见[交接](plan/mhp3-armor-catalog/handoff.md)，前序见[技能交接](plan/mhp3-skill-catalog/handoff.md)和[原生研究边界](plan/mhp3-investigation/handoff.md)。既有作品按具体问题维护；跨作品统一业务数据重构仍不恢复。[道具译名词典](docs/item-terminology.md)共享有依据的用词，各作编号、数值、关系与存档格式独立维护。
 
-P3 任务图鉴在任务分支提供 331 条本体及 66 条活动／挑战资料，配合本地任务资料库使用。 [资料与构建](docs/development/mhp3-quest-catalog.md)
+P3 任务图鉴提供 331 条本体及 66 条活动／挑战资料，支持筛选、解锁关系、训练配置及怪物和道具反查。 [资料与构建](docs/development/mhp3-quest-catalog.md)
 
 本文集中记录运行方法、真实代码入口、已遇到的难点及新作品接入方法，方便接手者从一个具体问题开始。
 
-Git 开发与发行使用 `release` 作为唯一基线，任务分支完成审查和检查后合入；见 [Git 工作流](docs/development/git-workflow.md)。本次基线整理不改变已发布版本。
+Git 开发与发行使用 `release` 作为唯一基线，任务分支完成审查和检查后合入；见 [Git 工作流](docs/development/git-workflow.md)。
 
 文档导航：[使用与技术参考](docs/README.md) · [计划与交接](plan/README.md)。既有计划与验收记录保存在 `plan/`，新专题交接见 `docs/handoffs/`。
 
@@ -66,15 +66,17 @@ P3 支持金钱、道具箱与猎人装备箱，开放两个箱域的物理换�
 
 ### 从源码运行
 
-需要 **Node.js 22、pnpm 11**。在项目根目录下载[运行资产 v6](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/runtime-assets-v6)，按原目录结构解压。该包无需密码，包含：
+需要 **Node.js 22、pnpm 11**。在项目根目录下载[运行资源 v9](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/runtime-assets-v9)，按原目录结构解压。该包无需密码，包含：
 
 ```text
 data/mh3g.sqlite
 data/mh4g.sqlite
 data/mhgu.sqlite
 data/mhp2g.sqlite
+data/mhp3.sqlite
 data/item-terminology.sqlite
 data/mhp2g-save-profile.json
+data/mhp3-save-profile.json
 ui/public/assets/catalog/icons/*.png
 build/app-icon.ico
 build/app-icon.png
