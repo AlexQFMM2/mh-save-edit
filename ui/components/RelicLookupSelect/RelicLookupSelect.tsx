@@ -10,13 +10,14 @@ type Props = {
   domain: string
   saveType: number
   variant: string
+  recordHex?: string
   value: number
   ariaLabel: string
   onChange: (value: number) => void
 }
 
-export function RelicLookupSelect({ lookups, domain, saveType, variant, value, ariaLabel, onChange }: Props) {
-  const options = useMemo(() => relicLookupOptions(lookups, domain, saveType, variant, value), [domain, lookups, saveType, value, variant])
+export function RelicLookupSelect({ lookups, domain, saveType, variant, value, recordHex, ariaLabel, onChange }: Props) {
+  const options = useMemo(() => relicLookupOptions(lookups, domain, saveType, variant, value, recordHex), [recordHex, domain, lookups, saveType, value, variant])
 
   const showsSharpness = domain === 'sharpness' && variant === 'melee'
   const renderSharpness = (option: SearchableSelectOption, compact: boolean) => {

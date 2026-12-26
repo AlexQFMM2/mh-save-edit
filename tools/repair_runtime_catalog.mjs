@@ -7,6 +7,7 @@ import { repairRuntimeArmorSkills } from './runtime/repairArmorSkills.mjs'
 import { repairMh4gCharms } from './runtime/repairMh4gCharms.mjs'
 import { repairMh4gArmorIdentities } from './runtime/mh4gArmorIdentities.mjs'
 import { repairRuntimeMonsterNames } from './runtime/monsterNames.mjs'
+import { repairMhguBindings } from './runtime/repairMhguBindings.mjs'
 
 function repairMh3gDecorations() {
 const root = path.resolve(import.meta.dirname, '..')
@@ -100,3 +101,9 @@ if (fs.existsSync(mh4gPath)) {
   } finally { db.close() }
 }
 repairRuntimeMonsterNames(path.resolve(import.meta.dirname, '..', 'data'))
+const mhguPath = path.resolve(import.meta.dirname, '..', 'data/mhgu.sqlite')
+if (fs.existsSync(mhguPath)) {
+  const db = new Database(mhguPath, { fileMustExist: true })
+  try { console.log('GU / XX Palico and Hunter Art bindings prepared', repairMhguBindings(db)) }
+  finally { db.close() }
+}

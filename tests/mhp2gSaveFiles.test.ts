@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { SaveBackups } from '../api/save/backups'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
@@ -13,7 +14,8 @@ function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'p2g-pair-test-')); roots.push(root)
   const dir = join(root, 'original'); mkdirSync(dir)
   writeFileSync(join(dir, 'MHP2NDG.BIN'), old.bin); writeFileSync(join(dir, 'PARAM.SFO'), old.sfo); writeFileSync(join(dir, 'ICON0.PNG'), 'synthetic icon')
-  return { root, dir, files: new P2gSaveFiles(join(dir, 'MHP2NDG.BIN')) }
+  const backups = new SaveBackups(join(root, 'backups'))
+  return { root, dir, backups, files: new P2gSaveFiles(join(dir, 'MHP2NDG.BIN'), undefined, backups) }
 }
 const read = (dir: string) => ({ bin: readFileSync(join(dir, 'MHP2NDG.BIN')), sfo: readFileSync(join(dir, 'PARAM.SFO')) })
 function pending(dir: string) {
@@ -30,11 +32,13 @@ describe('P2G two-file persistence', () => {
     expect(readdirSync(dir).filter(n => n.includes('backup'))).toEqual([])
   })
   test('backs up complete source; restores both files after failure between writes', () => {
-    const { dir, files } = fixture()
+    const { dir, files, backups } = fixture()
     expect(() => files.save(next, () => {}, undefined, i => { if (i === 0) throw new Error('injected disk failure') })).toThrow(/injected/)
     expect(read(dir)).toEqual(old)
-    const backup = readdirSync(dir).find(n => n.startsWith('.mhp2g-backup-'))!
-    expect(read(join(dir, backup))).toEqual(old); expect(readFileSync(join(dir, backup, 'ICON0.PNG'), 'utf8')).toBe('synthetic icon')
+    expect(readdirSync(dir).some(name => name.includes('backup'))).toBe(false)
+    const folder = backups.directory('mhp2g-psp-ppsspp', join(dir, 'MHP2NDG.BIN'))
+    const backup = join(folder, backups.versions(folder)[0])
+    expect(read(backup)).toEqual(old); expect(readFileSync(join(backup, 'ICON0.PNG'), 'utf8')).toBe('synthetic icon')
     expect(existsSync(join(dir, '.mhp2g-save-pending'))).toBe(false)
     files.save(next, actual => expect(actual).toEqual(next)); expect(read(dir)).toEqual(next)
   })

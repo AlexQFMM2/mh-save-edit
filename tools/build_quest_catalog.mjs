@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { normalizeSearch, hubRank, guQuests, hunterArtQuestRefs, questConditionFields } from './runtime/mhguHunterArts.mjs'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -47,14 +48,6 @@ const weaponTypes = [
   { min: 167, max: 178, id: 11, cn: '操虫棍', en: 'Insect Glaive' },
   { min: 179, max: 190, id: 10, cn: '盾斧', en: 'Charge Blade' },
 ]
-
-function normalizeSearch(value) {
-  return clean(value)
-    .replace(/^狩技\s*[：:]\s*/u, '')
-    .replace(/Ⅲ/gu, '3').replace(/Ⅱ/gu, '2').replace(/Ⅰ/gu, '1')
-    .replace(/\bIII\b/giu, '3').replace(/\bII\b/giu, '2').replace(/\bI\b/giu, '1')
-    .normalize('NFKC').toLocaleLowerCase('en-US').replace(/[\s\p{P}\p{S}]+/gu, '')
-}
 
 function plainWiki(value) {
   return clean(value)
@@ -122,7 +115,8 @@ function classifyQuest(gameId, nameCn, nameEn, nativeRank) {
   else if (/许可|Permit/iu.test(text)) { system = 'permit'; systemNameCn = '特殊许可' }
   let rank = nativeRank ?? 'other'
   if (!nativeRank) {
-    if (/G级|Ｇ级|G\s*(?:Rank|\d)/iu.test(text)) rank = 'g'
+    if (gameId === 'mhgu' && system === 'hub' && hubRank(nameCn)) rank = hubRank(nameCn)
+    else if (/G级|Ｇ级|G\s*(?:Rank|\d)/iu.test(text)) rank = 'g'
     else if (/上位|High/iu.test(text)) rank = 'high'
     else if (/下位|Low/iu.test(text)) rank = 'low'
     else if (star != null) {
@@ -262,6 +256,7 @@ function buildGame(gameId, spec, hunterArtSources) {
       installNativeQuestRewards(db, nativeReport, itemsBySave, insertReward)
       installActivityRewards(db, nativeReport, hunterArtSources.activity, insertSpecial)
       installHunterArts(db, hunterArtSources, insertSpecial)
+      db.exec("INSERT OR REPLACE INTO meta VALUES ('hunter_art_quest_schema','mhgu-917516-v2')")
       installQuestWikiRelations(db, hunterArtSources.questWiki, insertRelation, insertSpecial)
     }
 
@@ -410,9 +405,7 @@ function installHunterArts(db, sources, insertSpecial) {
   const jp = readGmdStrings(sources.hunterArts.jp, 'hunterArtsData', 191, 4)
   const wikiRows = hunterArtWikiRows(sources.hunterArts.wiki.content)
   const wikiByName = new Map(wikiRows.map((row) => [normalizeSearch(row.nameEn), row]))
-  const quests = db.prepare('SELECT quest_key,name_cn,name_en,name_jp FROM catalog_quests WHERE game_id=\'mhgu\'').all()
-  const questByName = new Map()
-  for (const quest of quests) for (const name of [quest.name_en,quest.name_jp]) { const key=normalizeSearch(name); if(key&&!questByName.has(key)) questByName.set(key,quest) }
+  const quests = guQuests(db)
   const monstersByName = new Map()
   for (const monster of db.prepare("SELECT monster_id,name_cn,name_en,name_jp FROM catalog_monsters WHERE game_id='mhgu' AND is_placeholder=0").all()) {
     for (const name of [monster.name_cn,monster.name_en,monster.name_jp]) {
@@ -436,12 +429,11 @@ function installHunterArts(db, sources, insertSpecial) {
     if (placeholder) continue
     const wiki = wikiByName.get(normalizeSearch(names.en))
     if (!wiki) throw new Error(`Missing Hunter Art wiki row: ${id} ${names.en}`)
-    const references = [...wiki.unlockWikitext.matchAll(/\[\[[^\]]*#([^\]|]+)\|([^\]]+)\]\]/gu)]
-    const questRefs = references.map((match) => questByName.get(normalizeSearch(plainWiki(match[2])))).filter(Boolean)
+    const questRefs = hunterArtQuestRefs(quests, wiki.unlockText)
     const operator = /\bor\b/iu.test(wiki.unlockText) ? 'any' : 'all'
     const afterNpc = /(?:speak|talk).*?(?:after|upon)|after.*?(?:speak|talk)/iu.test(wiki.unlockText)
     const evidence = verifiedArts.has(id) ? 'verified' : 'wiki_only'
-    const conditions = questRefs.map((quest) => ({ kind:'quest',questKey:quest.quest_key,nameCn:quest.name_cn,nameEn:quest.name_en,afterNpcConversation:afterNpc }))
+    const conditions = questRefs.map((quest) => ({ kind:'quest',...questConditionFields(quest),afterNpcConversation:afterNpc }))
     let kind
     let condition
     if (/unlocked from the beginning/iu.test(wiki.unlockText)) {

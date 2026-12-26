@@ -1,3 +1,4 @@
+import { SaveBackups } from '../backups'
 import { createHash, randomUUID } from 'node:crypto'
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -29,7 +30,7 @@ function readPair(dir: string, names: ReturnType<typeof filenames>): Pair { retu
 export class PspSaveFiles {
   readonly directory: string
   private baseline: Pair
-  constructor(binPath: string, readonly format: PspSaveFormat = P2G_PSP) {
+  constructor(binPath: string, readonly format: PspSaveFormat = P2G_PSP, private readonly backups = new SaveBackups()) {
     if (basename(binPath).toUpperCase() !== format.bin) throw new Error(`请选择存档目录中的 ${format.bin}`)
     this.directory = resolve(dirname(binPath))
     PspSaveFiles.recover(this.directory, format)
@@ -54,7 +55,7 @@ export class PspSaveFiles {
     const retired = join(directory, `.${format.gameId}-save-recovered-${randomUUID()}`)
     renameSync(pending, retired); syncDirectory(directory); rmSync(retired, { recursive: true })
   }
-  save(pair: Pair, verify: (pair: Pair) => void, targetPath?: string, afterWrite?: (index: number) => void): { files: PspSaveFiles; backup?: string } {
+  save(pair: Pair, verify: (pair: Pair) => void, targetPath?: string, afterWrite?: (index: number) => void): { files: PspSaveFiles; backup?: string; warning?: string } {
     const names = filenames(this.format)
     verify(pair)
     const destination = targetPath ? resolve(dirname(targetPath)) : this.directory
@@ -64,11 +65,10 @@ export class PspSaveFiles {
     if (targetPath) return this.saveAs(destination, pair, verify)
     const current = readPair(this.directory, names)
     if (!current.bin.equals(this.baseline.bin) || !current.sfo.equals(this.baseline.sfo)) throw new Error('磁盘上的 BIN 或 SFO 已被外部修改，请另存为或重新读取')
-    const backup = join(this.directory, `.${this.format.gameId}-backup-${Date.now()}-${randomUUID()}`)
-    mkdirSync(backup)
-    for (const [i, name] of names.entries()) durableWrite(join(backup, name), buffers(current)[i])
-    for (const name of extras) if (existsSync(join(this.directory, name))) durableWrite(join(backup, name), readFileSync(join(this.directory, name)))
-    syncDirectory(backup); syncDirectory(this.directory)
+    const original = join(this.directory, this.format.bin)
+    const snapshot = new Map<string, Buffer>(names.map((name, i) => [name, buffers(current)[i]]))
+    for (const name of extras) if (existsSync(join(this.directory, name))) snapshot.set(name, readFileSync(join(this.directory, name)))
+    const backup = this.backups.create(this.format.formatId, original, snapshot)
     const pending = join(this.directory, journalName(this.format)), staging = join(this.directory, `.${this.format.gameId}-save-stage-${randomUUID()}`)
     if (existsSync(pending)) throw new Error('存在待恢复的 PSP 保存，请重新读取')
     mkdirSync(staging)
@@ -93,7 +93,7 @@ export class PspSaveFiles {
       // Commit point passed. Cleanup is best effort; its failure must not report a failed save.
       try { rmSync(retired, { recursive: true }) } catch { /* Complete backup remains available. */ }
       this.baseline = written
-      return { files: this, backup }
+      return { files: this, backup, warning: this.backups.rotate(this.format.formatId, original) }
     } catch (error) {
       if (journalPublished) PspSaveFiles.recover(this.directory, this.format)
       throw error
@@ -101,6 +101,7 @@ export class PspSaveFiles {
   }
   private saveAs(directory: string, pair: Pair, verify: (pair: Pair) => void) {
     const names = filenames(this.format)
+    this.backups.checkSource(directory)
     if (existsSync(directory)) throw new Error(`另存为需要新的 ${this.format.directory} 子目录，目标目录已存在，请选择其他位置`)
     const staging = join(dirname(directory), `.${this.format.gameId}-copy-${randomUUID()}`)
     mkdirSync(staging)
@@ -112,7 +113,7 @@ export class PspSaveFiles {
       verify(written); syncDirectory(staging)
       if (existsSync(directory)) throw new Error('目标目录已存在')
       renameSync(staging, directory); syncDirectory(dirname(directory))
-      return { files: new PspSaveFiles(join(directory, names[0]), this.format) }
+      return { files: new PspSaveFiles(join(directory, names[0]), this.format, this.backups) }
     } finally { if (existsSync(staging)) rmSync(staging, { recursive: true }) }
   }
 }

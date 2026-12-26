@@ -1,3 +1,4 @@
+import { assertGuBindings } from './guBindings'
 import type Database from 'better-sqlite3'
 import { modernMonsterText } from './monsterNaming.mjs'
 import type { GameId } from '../core/loadout'
@@ -40,6 +41,7 @@ export class QuestCatalogRepository {
   constructor(private readonly db: Database.Database) { this.monsters = new MonsterCatalogRepository(db) }
 
   searchQuests(filters: QuestCatalogFilters): PageResult<QuestSummary> {
+    if (filters.gameId === 'mhgu') assertGuBindings(this.db, 'quests')
     const page = filters.page ?? 1; const pageSize = Math.min(filters.pageSize ?? 100, 100)
     const where = ['q.game_id=?']; const values: unknown[] = [filters.gameId]
     if (filters.targetQuestKey) { where.push('q.quest_key=?'); values.push(filters.targetQuestKey) }
@@ -58,6 +60,7 @@ export class QuestCatalogRepository {
   }
 
   getQuest(identity: QuestIdentity): QuestDetail | null {
+    if (identity.gameId === 'mhgu') assertGuBindings(this.db, 'quests')
     if(identity.gameId==='mhp2g')return null
     const base = this.monsters.getQuest(identity)
     if (!base) return null
@@ -69,6 +72,7 @@ export class QuestCatalogRepository {
   }
 
   getQuestFacets(gameId: GameId): QuestCatalogFacets {
+    if (gameId === 'mhgu') assertGuBindings(this.db, 'quests')
     const pairs=(sql:string,key:string,name:string)=>(this.db.prepare(sql).all(gameId) as Row[]).map(row=>({key:String(row[key]),nameCn:String(row[name])}))
     return {
       systems:pairs('SELECT system_key,system_name_cn FROM catalog_quests WHERE game_id=? GROUP BY system_key,system_name_cn ORDER BY min(source_order)','system_key','system_name_cn'),
@@ -95,6 +99,7 @@ export class QuestCatalogRepository {
 export class HunterArtCatalogRepository {
   constructor(private readonly db: Database.Database) {}
   searchHunterArts(filters:HunterArtCatalogFilters):HunterArtSummary[]{
+    if (filters.gameId === 'mhgu') assertGuBindings(this.db, 'quests')
     if(filters.gameId!=='mhgu') return []
     const where=['a.game_id=\'mhgu\''];const values:unknown[]=[]
     if(filters.targetHunterArtId!=null){where.push('a.hunter_art_id=?');values.push(filters.targetHunterArtId)}else{
@@ -108,9 +113,10 @@ export class HunterArtCatalogRepository {
     return (this.db.prepare(`SELECT a.*,u.unlock_kind FROM catalog_hunter_arts a LEFT JOIN catalog_hunter_art_unlocks u USING(game_id,hunter_art_id) WHERE ${where.join(' AND ')} ORDER BY a.hunter_art_id LIMIT 200`).all(...values) as Row[]).map(row=>this.toSummary(row,query))
   }
   getHunterArt(identity:HunterArtIdentity):HunterArtDetail|null{
+    if (identity.gameId === 'mhgu') assertGuBindings(this.db, 'quests')
     const row=this.db.prepare(`SELECT a.*,u.unlock_kind FROM catalog_hunter_arts a LEFT JOIN catalog_hunter_art_unlocks u USING(game_id,hunter_art_id) WHERE a.game_id=? AND a.hunter_art_id=?`).get(identity.gameId,identity.hunterArtId) as Row|undefined;if(!row)return null
     const unlocks=(this.db.prepare("SELECT * FROM catalog_hunter_art_unlocks WHERE game_id=? AND hunter_art_id=? AND evidence_status!='conflict' ORDER BY row_id").all(identity.gameId,identity.hunterArtId) as Row[]).map((value):HunterArtUnlock=>({id:int(value.row_id),kind:String(value.unlock_kind) as HunterArtUnlockKind,condition:JSON.parse(String(value.condition_json)) as HunterArtUnlockCondition,sourceText:String(value.source_text),evidenceStatus:String(value.evidence_status) as EvidenceStatus,sourceTitle:String(value.source_title),sourceRevision:int(value.source_revision)}))
-    const quests=(this.db.prepare(`SELECT r.*,q.name_cn,q.name_en FROM catalog_hunter_art_quest_refs r JOIN catalog_quests q USING(game_id,quest_key) WHERE r.game_id=? AND r.hunter_art_id=? AND r.evidence_status!='conflict' ORDER BY r.relation_order`).all(identity.gameId,identity.hunterArtId) as Row[]).map(value=>({gameId:identity.gameId,questKey:String(value.quest_key),nameCn:String(value.name_cn),nameEn:String(value.name_en),relationOrder:int(value.relation_order),operator:String(value.condition_operator) as 'all'|'any',afterNpcConversation:bool(value.after_npc_conversation),evidenceStatus:String(value.evidence_status) as EvidenceStatus}))
+    const quests=(this.db.prepare(`SELECT r.*,q.name_cn,q.name_en,q.level_name_cn FROM catalog_hunter_art_quest_refs r JOIN catalog_quests q USING(game_id,quest_key) WHERE r.game_id=? AND r.hunter_art_id=? AND r.evidence_status!='conflict' ORDER BY r.relation_order`).all(identity.gameId,identity.hunterArtId) as Row[]).map(value=>({gameId:identity.gameId,questKey:String(value.quest_key),nameCn:String(value.name_cn),nameEn:String(value.name_en),levelNameCn:String(value.level_name_cn??''),relationOrder:int(value.relation_order),operator:String(value.condition_operator) as 'all'|'any',afterNpcConversation:bool(value.after_npc_conversation),evidenceStatus:String(value.evidence_status) as EvidenceStatus}))
     return {...this.toSummary(row,''),shortDescriptionCn:String(row.short_description_cn),longDescriptionCn:String(row.long_description_cn),shortDescriptionEn:String(row.short_description_en),longDescriptionEn:String(row.long_description_en),shortDescriptionJp:String(row.short_description_jp),longDescriptionJp:String(row.long_description_jp),unlocks,quests}
   }
   getHunterArtFacets(gameId:GameId):HunterArtCatalogFacets{

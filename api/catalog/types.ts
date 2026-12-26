@@ -331,7 +331,7 @@ export type QuestCatalogFacets = {
 export type HunterArtUnlockKind = 'initial' | 'quest' | 'hunterRank' | 'contribution' | 'palicoLevel' | 'monster' | 'npc' | 'compound' | 'other'
 export type HunterArtUnlockCondition =
   | { kind: 'initial' }
-  | { kind: 'quest'; questKey: string; nameCn: string; nameEn: string; afterNpcConversation: boolean }
+  | { kind: 'quest'; questKey: string; levelNameCn?: string; nameCn: string; nameEn: string; afterNpcConversation: boolean }
   | { kind: 'all' | 'any'; conditions: HunterArtUnlockCondition[] }
   | { kind: 'hunterRank'; minimum: number }
   | { kind: 'villageContribution'; village: string; minimum: number }
@@ -371,7 +371,7 @@ export type HunterArtDetail = HunterArtSummary & {
   shortDescriptionJp: string
   longDescriptionJp: string
   unlocks: HunterArtUnlock[]
-  quests: (QuestRelationTarget & { relationOrder: number; operator: 'all' | 'any'; afterNpcConversation: boolean; evidenceStatus: EvidenceStatus })[]
+  quests: (QuestRelationTarget & { levelNameCn?: string; relationOrder: number; operator: 'all' | 'any'; afterNpcConversation: boolean; evidenceStatus: EvidenceStatus })[]
 }
 export type HunterArtCatalogFilters = {
   gameId: GameId

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { SaveBackups } from '../api/save/backups'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -24,7 +25,9 @@ function setup() {
   const adapter = new Mh4gSaveAdapter(encryptMh4g(plain))
   adapter.setEquipment(19, syntheticRelicRecord())
   const path = join(directory, 'user1'); writeFileSync(path, adapter.serialize())
-  const service = new SaveSessionService(directory)
+  const backupRoot = mkdtempSync(join(tmpdir(), 'mh4g-relic-backup-'))
+  disposers.push(() => rmSync(backupRoot, { recursive: true, force: true }))
+  const service = new SaveSessionService(directory, new SaveBackups(backupRoot))
   let session = service.openPath(path, { contentGameId: 'mh4g', formatId: 'mh4g-3ds-citra' }).session!
   const cell = () => {
     const section = service.getSection({ sessionId: session.sessionId, revision: session.revision, section: 'equipment-box', page: 1 })
@@ -104,15 +107,26 @@ describe('MH4G relic save integration', () => {
     expect(screen.queryByText(/没有可关联/)).toBeNull()
   })
 
+  it('recognizes the verified 800 element tier when reopening a record', async () => {
+    const state = setup()
+    const raw = syntheticRelicRecord()
+    raw[4] = 0x69
+    await state.applyRecord(raw.toString('hex'))
+    state.saveAndReopen()
+    openEditor(state.cell(), state.applyRecord)
+    expect((await screen.findByRole('button', { name: '属性 / 异常值' })).textContent).toBe('800（扩展最大值）')
+    expect(state.cell().recordHex.toLowerCase()).toBe(raw.toString('hex'))
+  })
+
   it('does not write on cancel, preserves draft edits across tabs, and keeps unknown values', async () => {
     const state = setup()
-    const raw = syntheticRelicRecord(); raw[4] = 105
+    const raw = syntheticRelicRecord(); raw[4] = 106
     await state.applyRecord(raw.toString('hex')); state.applyRecord.mockClear()
     const close = vi.fn()
     const view = openEditor(state.cell(), state.applyRecord, close)
     fireEvent.click(await screen.findByRole('button', { name: '攻击档' }))
     fireEvent.click(screen.getByRole('option', { name: /攻击 345/ }))
-    expect(screen.getByRole('button', { name: '属性 / 异常值' }).textContent).toContain('原值 105')
+    expect(screen.getByRole('button', { name: '属性 / 异常值' }).textContent).toContain('原值 106')
     fireEvent.click(screen.getByRole('button', { name: '替换装备' }))
     fireEvent.click(screen.getByRole('button', { name: '编辑实例' }))
     expect(screen.getByRole('button', { name: '攻击档' }).textContent).toContain('345')

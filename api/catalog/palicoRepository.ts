@@ -1,3 +1,4 @@
+import { assertGuBindings } from './guBindings'
 import type Database from 'better-sqlite3'
 import { monsterNameQuery } from './monsterNaming.mjs'
 import type {
@@ -74,6 +75,7 @@ export class PalicoCatalogRepository {
   }
 
   searchWeapons(filters: PalicoWeaponFilters): PageResult<PalicoWeaponSummary> {
+    assertGuBindings(this.db, 'palico')
     const current = Math.max(filters.page ?? 1, 1); const pageSize = Math.min(filters.pageSize ?? 100, 100); const values: unknown[] = ['mhgu']; let where = 'w.game_id=?'
     if (filters.targetEquipmentId != null) { where += ' AND w.equipment_id=?'; values.push(filters.targetEquipmentId) }
     where += queryWhere(filters.query, 'w.equipment_id', values, ['w.name_cn','w.name_en','w.name_jp','w.description_cn','w.description_en','w.description_jp'])
@@ -88,11 +90,13 @@ export class PalicoCatalogRepository {
   }
 
   getWeapon(id: number): PalicoWeaponDetail | null {
+    assertGuBindings(this.db, 'palico')
     const row = this.db.prepare('SELECT * FROM catalog_palico_weapons WHERE game_id=? AND equipment_id=?').get('mhgu',id) as Row | undefined
     return row ? { ...toWeapon(row), descriptionCn:String(row.description_cn??''),descriptionEn:String(row.description_en??''),descriptionJp:String(row.description_jp??''),materials:this.materialsFor('catalog_palico_weapon_materials',id),source:String(row.source??'') } : null
   }
 
   searchArmors(filters: PalicoArmorFilters): PageResult<PalicoArmorSummary> {
+    assertGuBindings(this.db, 'palico')
     const current=Math.max(filters.page??1,1),pageSize=Math.min(filters.pageSize??100,100),values:unknown[]=['mhgu'];let where='a.game_id=?'
     if(filters.targetEquipmentId!=null){where+=' AND a.equipment_id=?';values.push(filters.targetEquipmentId)}
     where+=queryWhere(filters.query,'a.equipment_id',values,['a.name_cn','a.name_en','a.name_jp','a.description_cn','a.description_en','a.description_jp'])
@@ -103,7 +107,9 @@ export class PalicoCatalogRepository {
     return page(rows.map(toArmor),current,pageSize,total)
   }
 
-  getArmor(id:number):PalicoArmorDetail|null{const row=this.db.prepare('SELECT * FROM catalog_palico_armors WHERE game_id=? AND equipment_id=?').get('mhgu',id) as Row|undefined;return row?{...toArmor(row),descriptionCn:String(row.description_cn??''),descriptionEn:String(row.description_en??''),descriptionJp:String(row.description_jp??''),materials:this.materialsFor('catalog_palico_armor_materials',id),source:String(row.source??'')}:null}
+  getArmor(id:number):PalicoArmorDetail|null{
+    assertGuBindings(this.db, 'palico')
+    const row=this.db.prepare('SELECT * FROM catalog_palico_armors WHERE game_id=? AND equipment_id=?').get('mhgu',id) as Row|undefined;return row?{...toArmor(row),descriptionCn:String(row.description_cn??''),descriptionEn:String(row.description_en??''),descriptionJp:String(row.description_jp??''),materials:this.materialsFor('catalog_palico_armor_materials',id),source:String(row.source??'')}:null}
 
   getFacets():PalicoCatalogFacets{return {typeOptions:this.searchTypes().map(({typeId,nameCn,nameEn})=>({typeId,nameCn,nameEn})),gaugeCosts:this.distinct('catalog_palico_support_moves','gauge_cost'),memoryCosts:this.distinct('catalog_palico_skills','memory_cost'),learnLevels:this.distinctPositive('catalog_palico_skills','learn_level'),generationGroups:(this.db.prepare("SELECT value FROM (SELECT generation_group value FROM catalog_palico_support_moves WHERE game_id='mhgu' UNION SELECT generation_group value FROM catalog_palico_skills WHERE game_id='mhgu') WHERE value IS NOT NULL ORDER BY value").all() as Row[]).map(row=>String(row.value)),unlockKinds:(this.db.prepare("SELECT DISTINCT unlock_kind value FROM catalog_palico_skill_unlocks WHERE game_id='mhgu' AND evidence_status!='conflict' ORDER BY CASE unlock_kind WHEN 'level' THEN 1 WHEN 'innate' THEN 2 WHEN 'distribution' THEN 3 WHEN 'monster' THEN 4 ELSE 5 END").all() as Row[]).map(row=>String(row.value) as PalicoCatalogFacets['unlockKinds'][number]),rarities:(this.db.prepare("SELECT value FROM (SELECT rarity value FROM catalog_palico_weapons WHERE game_id='mhgu' UNION SELECT rarity value FROM catalog_palico_armors WHERE game_id='mhgu') ORDER BY value").all() as Row[]).map(row=>int(row.value)),specializations:(this.db.prepare("SELECT DISTINCT specialization_id id,specialization_cn name_cn,specialization_en name_en FROM catalog_palico_weapons WHERE game_id='mhgu' ORDER BY id").all() as Row[]).map(row=>({id:int(row.id),nameCn:String(row.name_cn),nameEn:String(row.name_en)})),specialAttacks:(this.db.prepare("SELECT DISTINCT special_attack_id id,special_attack_cn name_cn,special_attack_en name_en FROM catalog_palico_weapons WHERE game_id='mhgu' AND special_attack_id IS NOT NULL ORDER BY id").all() as Row[]).map(row=>({id:int(row.id),nameCn:String(row.name_cn),nameEn:String(row.name_en)})),sharpnessIds:this.distinct('catalog_palico_weapons','sharpness_id')}}
 

@@ -1,3 +1,4 @@
+import { assertGuBindings } from '../catalog/guBindings'
 import type Database from 'better-sqlite3'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
@@ -53,6 +54,7 @@ export class SaveCatalogResolver {
     if (gameId === 'mhp3') return this.p3().equipment(cell)
     if (gameId === 'mhp2g') return this.p2g().equipment(cell)
     const db = this.db(gameId)
+    if (gameId === 'mhgu' && cell.kind.startsWith('palico-')) assertGuBindings(db, 'palico')
     let row: Row | undefined
     let relic: SaveEquipmentCell['relic']
     let typeNameCn = ''
@@ -166,6 +168,7 @@ export class SaveCatalogResolver {
     const db = this.db(gameId)
     if (palico) {
       if (gameId !== 'mhgu') return null
+      assertGuBindings(db, 'palico')
       if (saveType === 22) {
         const row = db.prepare('SELECT name_cn FROM catalog_palico_weapons WHERE game_id=? AND save_id=?').get(gameId, saveId) as Row | undefined
         return row ? { kind: 'palico-weapon', saveType, saveId, saveLevel: null, slots: null, nameCn: text(row.name_cn) } : null
@@ -212,6 +215,8 @@ export class SaveCatalogResolver {
     if (gameId === 'mhp2g') return palico ? new Set() : this.p2g().search(query)
     const db = this.db(gameId); const like = `%${query.trim()}%`; const result = new Set<string>()
     if (palico) {
+      if (gameId !== 'mhgu') return result
+      assertGuBindings(db, 'palico')
       for (const row of db.prepare('SELECT 22 save_type,save_id FROM catalog_palico_weapons WHERE game_id=? AND (name_cn LIKE ? OR name_en LIKE ? OR name_jp LIKE ?) UNION ALL SELECT CASE part WHEN \'head\' THEN 23 ELSE 24 END save_type,save_id FROM catalog_palico_armors WHERE game_id=? AND (name_cn LIKE ? OR name_en LIKE ? OR name_jp LIKE ?)').all(gameId, like, like, like, gameId, like, like, like) as Row[]) result.add(`${number(row.save_type)}:${number(row.save_id)}`)
       return result
     }

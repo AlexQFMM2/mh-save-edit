@@ -1,6 +1,6 @@
 import type { LoadoutDecoration, LoadoutInstanceState, LoadoutRelicLookup } from '../../../api/loadout/types'
 import { patchRelicByte } from '../../../api/loadout/relic'
-import { getMh4gRelicStatusMaximum, isMh4gRelicLegacyStatusOverflow } from '../../../api/loadout/mh4gRelicStatus'
+import { relicMaximum, relicOverflowLabel } from '../../../api/loadout/mh4gRelicStatus'
 import { readRelicField, relicWeaponFields } from '../../../api/loadout/relicFields'
 import { RelicDecorationRecordFields } from '../RelicDecorationRecordFields/RelicDecorationRecordFields'
 import { RelicLookupSelect } from '../RelicLookupSelect/RelicLookupSelect'
@@ -25,13 +25,16 @@ export function RelicWeaponAdvancedFields({ instance, weaponTypeId, saveType, lo
       <legend className="relic-weapon-advanced-fields__legend">武器发掘参数</legend>
       {relicWeaponFields(weaponTypeId, instance.recordHex).map(field => {
         const value = readRelicField(instance.recordHex, field)
-        const maximum = field.domain === 'status_value' ? getMh4gRelicStatusMaximum(saveType) : null
-        const legacyOverflow = maximum && isMh4gRelicLegacyStatusOverflow(saveType, value)
-        const note = legacyOverflow ? <>当前实际值为 <span className="relic-weapon-advanced-fields__data">1170</span>，已超限；可改选 <span className="relic-weapon-advanced-fields__data">1000</span>（扩展最大值）。</>
-          : maximum?.code === value ? '扩展值已通过属性超限检查；任务与保存仍需实测。' : null
+        const maximum = relicMaximum(field.domain, saveType)
+        const overflow = relicOverflowLabel(field.domain, saveType, value)
+        const note = overflow && maximum ? <>
+          {overflow === '1170' ? <>当前实际值为 <span className="relic-weapon-advanced-fields__data">1170</span>，已超限。</> : '旧版元素档已超限。'}
+          可能无法接任务，可改选 <span className="relic-weapon-advanced-fields__data">{maximum.displayValue}</span>（扩展最大值）。
+        </> : maximum?.code === value ? '扩展值已通过属性超限检查，任务与保存仍需实测。'
+          : maximum && value > (field.domain === 'status_value' ? 0x11 : 0x19) ? '当前类型下此档位未经验证，建议重新选择。' : null
         return <div className="relic-weapon-advanced-fields__field" key={field.offset}>
           <span className="relic-weapon-advanced-fields__label">{field.label}</span>
-          <RelicLookupSelect lookups={lookups} domain={field.domain} saveType={saveType} variant={field.variant} value={value} ariaLabel={field.label} onChange={next => onChange(patchRelicByte(instance, field.offset, next << (field.shift ?? 0), field.mask))} />
+          <RelicLookupSelect recordHex={instance.recordHex} lookups={lookups} domain={field.domain} saveType={saveType} variant={field.variant} value={value} ariaLabel={field.label} onChange={next => onChange(patchRelicByte(instance, field.offset, next << (field.shift ?? 0), field.mask))} />
           {note && <p className="relic-weapon-advanced-fields__note relic-weapon-advanced-fields__field-note" role="status">{note}</p>}
         </div>
       })}

@@ -4,6 +4,8 @@
 
 **当前应用版本为 v0.1.19。** 修复 MHP3 装备箱和配装中的护石图标，内置运行资源 v10。 [Windows 下载](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/v0.1.19) · [版本说明](docs/releases/v0.1.19.md)
 
+**开发分支修复**　遇到游戏内保存失败或重开回档时，请先退出游戏并完整备份存档目录。旧版备份的移出方法和 4G 发掘武器、GU／XX 猎猫装备与狩技修订见[操作说明](docs/handoffs/legacy-save-fixes/codex.md)。这些修复尚未包含在 v0.1.19 中。
+
 **PPSSPP 中文插件：[test.4](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/mhp2g-zh-v0.1.0-test.4)**。与图鉴同步装饰品译名及相关教程／对白，单独安装到 PPSSPP 记忆棒目录；用于日文原版 MHP2G。安装方法与测试范围见该 Release。
 
 **维护与交接说明更新于 2026-10-24。** P2G 七类图鉴、六槽手动／自动配装及 PPSSPP 存档编辑已交付，用户修改实测已通过；本次又确认中文插件的任务、保存重开、停用／恢复实测通过，见[P2G 验收记录](plan/archive/2026-10-24/mhp2g-records/acceptance.md)。五份 P2G 计划已按交付范围[归档](plan/archive/2026-10-24/README.md)，未知资源覆盖等限制仍明确保留。该阶段的公开应用／运行资源／插件为 v0.1.14／v6／test.4；奇怪龙命名修订源码纳入本次提交，test.5 运行包仍为本地成果，尚未新增发布，详见[P2G 中文资料](docs/mhp2g/localization.md)。

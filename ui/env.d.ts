@@ -111,6 +111,7 @@ declare global {
         validate(sessionId: string, revision: number): Promise<SaveValidationResult>
         saveCurrent(sessionId: string, revision: number): Promise<SaveResult>
         saveAs(sessionId: string, revision: number): Promise<SaveResult>
+        manageBackups(sessionId: string, revision: number): Promise<SaveResult | null>
         close(sessionId: string, revision: number, discard?: boolean): Promise<void>
         previewImport(request: SaveImportRequest): Promise<SaveImportPreview | null>
         applyImport(request: SaveImportApplyRequest): Promise<SaveMutationResult>

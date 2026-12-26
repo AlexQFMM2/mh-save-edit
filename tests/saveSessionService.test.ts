@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { SaveBackups } from '../api/save/backups'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -66,7 +67,7 @@ describe('SaveSessionService transfers', () => {
     })
     const weaponRecord = Buffer.alloc(36); writeU16(weaponRecord, 0, 7); writeU16(weaponRecord, 2, 1); initial.setEquipment(5, weaponRecord)
     const source = initial.serialize(); const sourcePath = join(directory, 'system'); writeFileSync(sourcePath, source)
-    const service = new SaveSessionService(directory)
+    const service = new SaveSessionService(directory, new SaveBackups(temporaryDirectory()))
     try {
       let session = service.openPath(sourcePath, { contentGameId: 'mhgu', formatId }).session!
       session = service.selectCharacter(session.sessionId, 0)
@@ -135,7 +136,7 @@ describe('SaveSessionService transfers', () => {
     initial.setEquipment(234, equipment)
     writeFileSync(sourcePath, initial.serialize())
 
-    const service = new SaveSessionService(directory)
+    const service = new SaveSessionService(directory, new SaveBackups(temporaryDirectory()))
     const opened = service.openPath(sourcePath, { contentGameId: 'mh3g', formatId })
     let session = opened.session!
     const itemCsv = join(directory, 'items.csv')
@@ -173,7 +174,7 @@ describe('SaveSessionService transfers', () => {
     initial.setEquipment(418, equipment)
     writeFileSync(sourcePath, initial.serialize())
 
-    const service = new SaveSessionService(directory)
+    const service = new SaveSessionService(directory, new SaveBackups(temporaryDirectory()))
     let session = service.openPath(sourcePath, { contentGameId: 'mh4g', formatId: 'mh4g-3ds-citra' }).session!
     const itemCsv = join(directory, 'mh4g-items.csv')
     const equipmentCsv = join(directory, 'mh4g-equipment.csv')
@@ -219,7 +220,7 @@ describe('SaveSessionService transfers', () => {
     initial.setEquipment(9, palico, true)
     writeFileSync(sourcePath, initial.serialize())
 
-    const service = new SaveSessionService(directory)
+    const service = new SaveSessionService(directory, new SaveBackups(temporaryDirectory()))
     const opened = service.openPath(sourcePath, { contentGameId: 'mhgu', formatId: 'mhgu-switch-yuzu' })
     let session = service.selectCharacter(opened.session!.sessionId, 0)
     const hunterCsv = join(directory, 'hunter.csv')
@@ -275,7 +276,7 @@ describe('SaveSessionService transfers', () => {
     writeU16(record, 2, 81)
     initial.setEquipment(12, record)
     writeFileSync(sourcePath, initial.serialize())
-    const service = new SaveSessionService(directory)
+    const service = new SaveSessionService(directory, new SaveBackups(temporaryDirectory()))
     const opened = service.openPath(sourcePath, { contentGameId: 'mhgu', formatId: 'mhgu-switch-yuzu' })
     let session = service.selectCharacter(opened.session!.sessionId, 0)
     session = service.apply({ kind: 'set-equipment-fields', sessionId: session.sessionId, revision: session.revision, domain: 'hunter-equipment', slot: 12, changes: { saveType: 6, saveId: 4, level: 17, decorations: [101, 102, 103], skill1Id: 18, skill1Points: -128, skill2Id: 37, skill2Points: 127, slots: 3 } }).session
@@ -524,7 +525,7 @@ describe('SaveSessionService transfers', () => {
     const source = Buffer.alloc(0x8a00)
     source.write('Hunter', 7, 'utf8')
     writeFileSync(sourcePath, source)
-    const service = new SaveSessionService(directory)
+    const service = new SaveSessionService(directory, new SaveBackups(temporaryDirectory()))
     let session = service.openPath(sourcePath, { contentGameId: 'mh3g', formatId: 'mh3g-3ds-citra' }).session!
     session = service.apply({ kind: 'set-item', sessionId: session.sessionId, revision: session.revision, slot: 4, itemId: 22, count: 3 }).session
     const external = Buffer.from(source)
@@ -548,15 +549,24 @@ describe('SaveSessionService transfers', () => {
     const source = Buffer.alloc(0x8a00)
     source.write('Hunter', 7, 'utf8')
     writeFileSync(sourcePath, source)
-    const service = new SaveSessionService(directory)
+    const service = new SaveSessionService(directory, new SaveBackups(temporaryDirectory()))
     let session = service.openPath(sourcePath, { contentGameId: 'mh3g', formatId: 'mh3g-3ds-citra' }).session!
     session = service.apply({ kind: 'set-item', sessionId: session.sessionId, revision: session.revision, slot: 9, itemId: 44, count: 5 }).session
-    service.save(session.sessionId, session.revision)
-
-    const backupName = readdirSync(directory).find(name => name.startsWith('user1.backup-'))
-    expect(backupName).toBeTruthy()
-    expect(readFileSync(join(directory, backupName!))).toEqual(source)
+    session = service.save(session.sessionId, session.revision).session
+    const { dir, versions } = service.backupInfo(session.sessionId, session.revision)
+    expect(versions).toHaveLength(1)
+    expect(readdirSync(directory)).toEqual(['user1'])
+    expect(readFileSync(join(dir, versions[0], 'user1'))).toEqual(source)
     expect(new Mh3uSaveAdapter(readFileSync(sourcePath), 'mh3g-3ds-citra').item(9)).toMatchObject({ itemId: 44, count: 5 })
+    session = service.restore(session.sessionId, session.revision, versions[0]).session
+    expect(readFileSync(sourcePath)).toEqual(source)
+    for (let i = 0; i < 6; i++) session = service.save(session.sessionId, session.revision).session
+    const info = service.backupInfo(session.sessionId, session.revision)
+    expect(info.versions).toHaveLength(3)
+    expect(readdirSync(directory)).toEqual(['user1'])
+    writeFileSync(join(dir, info.versions[0], 'user1'), 'broken')
+    expect(() => service.restore(session.sessionId, session.revision, info.versions[0])).toThrow(/已改变/)
+    expect(readFileSync(sourcePath)).toEqual(source)
     service.dispose()
   })
 
@@ -571,7 +581,7 @@ describe('SaveSessionService transfers', () => {
     wiiRecord[1] = 1
     wiiInitial.setEquipment(7, wiiRecord)
     writeFileSync(wiiPath, wiiInitial.serialize())
-    let service = new SaveSessionService(directory)
+    let service = new SaveSessionService(directory, new SaveBackups(temporaryDirectory()))
     let session = service.openPath(wiiPath, { contentGameId: 'mh3g', formatId: 'mh3u-wiiu-cemu' }).session!
     session = service.apply({ kind: 'set-equipment-fields', sessionId: session.sessionId, revision: session.revision, domain: 'hunter-equipment', slot: 7, changes: { saveId: 0x1234, slots: 3, decorations: [0x1111, 0x2222, 0x3333], skill1Id: 44, skill1Points: -9, skill2Id: 77, skill2Points: 10 } }).session
     const wiiOutput = join(directory, 'wii-patched')
@@ -591,7 +601,7 @@ describe('SaveSessionService transfers', () => {
     mh4gRecord[1] = 1
     mh4gInitial.setEquipment(11, mh4gRecord)
     writeFileSync(mh4gPath, mh4gInitial.serialize())
-    service = new SaveSessionService(directory)
+    service = new SaveSessionService(directory, new SaveBackups(temporaryDirectory()))
     session = service.openPath(mh4gPath, { contentGameId: 'mh4g', formatId: 'mh4g-3ds-citra' }).session!
     session = service.apply({ kind: 'set-equipment-fields', sessionId: session.sessionId, revision: session.revision, domain: 'hunter-equipment', slot: 11, changes: { saveId: 0x4321, slots: 2, decorations: [300, 301, 302], skill1Id: 0x1234, skill1Points: -32768, skill2Id: 0x5678, skill2Points: 32767 } }).session
     const mh4gOutput = join(directory, 'mh4g-patched')

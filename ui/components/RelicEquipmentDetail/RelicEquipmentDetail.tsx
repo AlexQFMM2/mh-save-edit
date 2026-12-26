@@ -31,7 +31,7 @@ export function RelicEquipmentDetail({ cell }: { cell: SaveEquipmentCell }) {
     {error || recordError ? <p className="relic-equipment-detail__state" role="alert">{error ?? recordError}</p> : !lookups ? <p className="relic-equipment-detail__state" role="status">正在读取发掘参数…</p> : <>
       <dl className="relic-equipment-detail__fields">{fields.map(field => {
         const value = readRelicField(cell.recordHex, field)
-        const label = relicLookupOptions(lookups, field.domain, cell.saveType, field.variant, value).find(option => option.value === String(value))!.label
+        const label = relicLookupOptions(lookups, field.domain, cell.saveType, field.variant, value, cell.recordHex).find(option => option.value === String(value))!.label
         const sharpness = field.domain === 'sharpness' && field.variant === 'melee' && getRelicSharpnessProfile(value)
         return <div className="relic-equipment-detail__field" key={field.offset}>
           <dt className="relic-equipment-detail__label">{field.label}</dt>

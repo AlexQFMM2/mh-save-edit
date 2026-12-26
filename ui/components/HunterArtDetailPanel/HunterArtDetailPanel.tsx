@@ -62,7 +62,7 @@ export function HunterArtDetailPanel({ art, loading, error, onSelectQuest, onSel
             <div className="hunter-art-detail-panel__quests">
               {art.quests.map(quest => (
                 <button className="hunter-art-detail-panel__relation-button" type="button" key={quest.questKey} onClick={() => onSelectQuest(quest.questKey)}>
-                  <span>{quest.nameCn}</span>
+                  <span>{quest.levelNameCn && quest.levelNameCn + ' · '}{quest.nameCn}</span>
                   <small className="hunter-art-detail-panel__relation-meta">{quest.afterNpcConversation ? '完成后与 NPC 对话' : '完成任务'} · {quest.evidenceStatus === 'wiki_only' ? 'Wiki 资料' : '已验证'}</small>
                 </button>
               ))}
@@ -78,7 +78,7 @@ function Condition({ condition, onSelectQuest, onSelectMonster }: { condition: H
   switch (condition.kind) {
     case 'initial': return <p className="hunter-art-detail-panel__condition-text">游戏开始时即可使用。</p>
     case 'sourceText': return <p className="hunter-art-detail-panel__condition-text">{condition.text}</p>
-    case 'quest': return <button className="hunter-art-detail-panel__relation-button" type="button" onClick={() => onSelectQuest(condition.questKey)}>{condition.nameCn || condition.nameEn}</button>
+    case 'quest': return <button className="hunter-art-detail-panel__relation-button" type="button" onClick={() => onSelectQuest(condition.questKey)}>{condition.levelNameCn && condition.levelNameCn + ' · '}{condition.nameCn || condition.nameEn}</button>
     case 'hunterRank': return <p className="hunter-art-detail-panel__condition-text">猎人等级达到 HR {condition.minimum}</p>
     case 'villageContribution': return <p className="hunter-art-detail-panel__condition-text">{condition.village}村贡献度达到 {condition.minimum}</p>
     case 'villageQuestCount': return <p className="hunter-art-detail-panel__condition-text">完成 {condition.village}村任务 {condition.minimum} 个</p>

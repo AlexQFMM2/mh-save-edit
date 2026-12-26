@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test } from 'vitest'
 import { createLoadoutCatalog } from './fixtures/p2gLoadoutCatalog.mjs'
 import { syntheticP2gProfile, syntheticP2gProfileDocument, syntheticP2gSave } from './fixtures/p2gSave'
 import { Mhp2gSaveAdapter, P2G_LAYOUT as L } from '../api/save/adapters/mhp2g'
+import { SaveBackups } from '../api/save/backups'
 import { SaveSessionService } from '../api/save/sessionService'
 import { P2gLoadoutCatalogRepository } from '../api/loadout/p2gRepository'
 import { createEmptyLogicalLoadout } from '../api/loadout/types'
@@ -27,7 +28,7 @@ function setup(twoCharacters = false) {
     f.bin = pair.bin; f.sfo = pair.sfo
   }
   writeFileSync(path, f.bin); writeFileSync(join(dir, 'PARAM.SFO'), f.sfo)
-  const service = new SaveSessionService(data); cleanups.push(() => service.dispose())
+  const service = new SaveSessionService(data, new SaveBackups(join(root, 'backups'))); cleanups.push(() => service.dispose())
   let session = service.openPath(path, { contentGameId: 'mhp2g', formatId: 'mhp2g-psp-ppsspp' }).session!
   session = service.selectCharacter(session.sessionId, 0, session.revision)
   const identity = () => ({ sessionId: session.sessionId, revision: session.revision })
@@ -37,6 +38,22 @@ function setup(twoCharacters = false) {
   return { root, data, f, path, service, identity, apply, cell, snapshot: () => session, setSession: (s: typeof session) => { session = s } }
 }
 describe('P2G shared save session', () => {
+  test('restores the original BIN and SFO together and protects unsaved changes', () => {
+    const t = setup()
+    t.apply({ kind: 'set-personal-field', field: 'zenny', value: 123 })
+    const saved = t.service.save(t.identity().sessionId, t.identity().revision).session
+    t.setSession(saved)
+    const info = t.service.backupInfo(saved.sessionId, saved.revision)
+    expect(info.legacy).toEqual([])
+    t.apply({ kind: 'set-personal-field', field: 'zenny', value: 456 })
+    expect(() => t.service.restore(saved.sessionId, t.identity().revision, info.versions[0])).toThrow(/未保存/)
+    const clean = t.service.undo(saved.sessionId, t.identity().revision).session
+    const restored = t.service.restore(saved.sessionId, clean.revision, info.versions[0]).session
+    expect(restored).toMatchObject({ dirty: false, undoCount: 0, redoCount: 0 })
+    expect(readFileSync(t.path).equals(t.f.bin)).toBe(true)
+    expect(readFileSync(join(t.path, '..', 'PARAM.SFO')).equals(t.f.sfo)).toBe(true)
+  })
+
   test('switching characters clears history so redo cannot edit a hidden character', () => {
     const t = setup(true)
     t.apply({ kind: 'set-personal-field', field: 'zenny', value: 1234 })

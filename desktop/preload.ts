@@ -107,6 +107,7 @@ contextBridge.exposeInMainWorld('mhSaveEditor', {
     validate: (sessionId: string, revision: number) => ipcRenderer.invoke(saveChannels.validate, { sessionId, revision }),
     saveCurrent: (sessionId: string, revision: number) => ipcRenderer.invoke(saveChannels.saveCurrent, { sessionId, revision }),
     saveAs: (sessionId: string, revision: number) => ipcRenderer.invoke(saveChannels.saveAs, { sessionId, revision }),
+    manageBackups: (sessionId: string, revision: number) => ipcRenderer.invoke(saveChannels.manageBackups, { sessionId, revision }),
     close: (sessionId: string, revision: number, discard = false) => ipcRenderer.invoke(saveChannels.close, { sessionId, revision, discard }),
     previewImport: (request: SaveImportRequest) => ipcRenderer.invoke(saveChannels.previewImport, request),
     applyImport: (request: SaveImportApplyRequest) => ipcRenderer.invoke(saveChannels.applyImport, request),

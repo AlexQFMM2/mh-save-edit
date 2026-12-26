@@ -1,6 +1,7 @@
+import { SaveBackups } from './backups'
 import { createHash, randomUUID } from 'node:crypto'
-import { closeSync, copyFileSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { closeSync, lstatSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join, relative } from 'node:path'
 import { applyPatches, bufferToHex, diffBuffers, hexToBuffer, readU16, writeU16, type BytePatch } from './binary'
 import { SaveCatalogResolver } from './catalogResolver'
 import { openSaveAdapter } from './adapters'
@@ -44,7 +45,7 @@ export class SaveSessionService {
   private readonly resolver: SaveCatalogResolver
   private readonly sectionCache = new Map<string, SaveSectionSnapshot>()
   private readonly imports = new Map<string, ImportDraft>()
-  constructor(private readonly dataDir: string) { this.resolver = new SaveCatalogResolver(dataDir) }
+  constructor(private readonly dataDir: string, private readonly backups = new SaveBackups()) { this.resolver = new SaveCatalogResolver(dataDir) }
 
   subscribe(listener: (snapshot: SaveSessionSnapshot | null) => void) { this.listeners.add(listener); return () => this.listeners.delete(listener) }
   searchArmorAppearances(filters: SaveArmorAppearanceFilters) { return this.resolver.searchArmorAppearances(filters) }
@@ -69,7 +70,8 @@ export class SaveSessionService {
     if (this.session) throw new Error('请先关闭当前存档')
     const format = pspSaveFormat(request.formatId)
     if (format && request.contentGameId !== format.gameId) throw new Error('存档内容版本与当前游戏不一致')
-    const pspFiles = format ? new PspSaveFiles(path, format) : undefined
+    this.backups.checkSource(path)
+    const pspFiles = format ? new PspSaveFiles(path, format, this.backups) : undefined
     const pair = pspFiles?.pair
     const bytes = pair?.bin ?? readFileSync(path)
     const adapter = pair && format
@@ -234,43 +236,89 @@ export class SaveSessionService {
   undo(sessionId: string, revision: number): SaveMutationResult { const session = this.requireIdentity(sessionId, revision); const entry = session.undo.pop(); if (!entry) throw new Error('没有可撤销的修改'); applyPatches(session.adapter.payload, entry.patches, 'backward'); session.redo.push(entry); session.revision += 1; session.state = session.adapter.payload.equals(session.baseline) ? 'readyClean' : 'readyDirty'; this.sectionCache.clear(); this.emit(); return { session: this.snapshot()!, affectedSections: [entry.section], message: '已撤销上一步修改，尚未保存。' } }
   redo(sessionId: string, revision: number): SaveMutationResult { const session = this.requireIdentity(sessionId, revision); const entry = session.redo.pop(); if (!entry) throw new Error('没有可重做的修改'); applyPatches(session.adapter.payload, entry.patches, 'forward'); session.undo.push(entry); session.revision += 1; session.state = 'readyDirty'; this.sectionCache.clear(); this.emit(); return { session: this.snapshot()!, affectedSections: [entry.section], message: '已重做修改，尚未保存。' } }
   validate(sessionId: string, revision: number): SaveValidationResult { const session = this.requireIdentity(sessionId, revision); const diagnostics = session.adapter.validate(); return { valid: !diagnostics.some(issue => issue.severity === 'error'), diagnostics } }
+  backupInfo(sessionId: string, revision: number) {
+    const { path, adapter } = this.requireIdentity(sessionId, revision)
+    const dir = this.backups.directory(adapter.meta.formatId, path)
+    return { dir, versions: this.backups.versions(dir), legacy: this.backups.legacy(adapter.meta.formatId, path) }
+  }
+  archiveLegacy(sessionId: string, revision: number, confirmed: string[]) {
+    const { path, adapter } = this.requireIdentity(sessionId, revision)
+    return this.backups.archive(adapter.meta.formatId, path, confirmed)
+  }
+  restore(sessionId: string, revision: number, version: string): SaveResult {
+    const session = this.requireIdentity(sessionId, revision)
+    const { path, adapter, pspFiles } = session
+    if (!adapter.payload.equals(session.baseline)) throw new Error('请先保存或撤销未保存的修改')
+    const format = adapter.meta.formatId
+    const files = this.backups.read(format, path, version)
+    const bin = files.get(pspFiles?.format.bin ?? basename(path))!
+    const psp = adapter instanceof Mhp2gSaveAdapter || adapter instanceof Mhp3SaveAdapter
+      ? { sfoBytes: files.get('PARAM.SFO')!, profile: adapter.profile } : undefined
+    const restored = openSaveAdapter(bin, format, basename(path), psp)
+    const characters = restored.characters()
+    const selected = adapter.selectedCharacter
+    const slot = characters.length === 1 ? 0 : selected != null && characters[selected]?.used ? selected : characters.find(c => c.used)?.slot
+    if (slot == null) throw new Error('备份没有可用角色，已取消恢复')
+    restored.selectCharacter(slot)
+    if (restored.validate().some(issue => issue.severity === 'error')) throw new Error('备份校验失败，已取消恢复')
+    const candidate = { ...session, adapter: restored }
+    const result = psp ? this.savePsp(candidate, undefined, { bin, sfo: psp.sfoBytes }) : this.saveSingle(candidate, bin)
+    return { ...result, message: '已恢复备份。' + result.message }
+  }
   save(sessionId: string, revision: number, targetPath?: string): SaveResult {
-    const session = this.requireIdentity(sessionId, revision); const validation = this.validate(sessionId, revision); if (!validation.valid) throw new Error('存档校验未通过，已阻止保存')
+    const session = this.requireIdentity(sessionId, revision)
+    if (!this.validate(sessionId, revision).valid) throw new Error('存档校验未通过，已阻止保存')
     if (session.pspFiles) return this.savePsp(session, targetPath)
-    session.state = 'saving'; this.emit(); const output = session.adapter.serialize(); const destination = targetPath ?? session.path
-    let backup: string | undefined
+    return this.saveSingle(session, session.adapter.serialize(), targetPath)
+  }
+  private finishSave(session: OpenSession, message: string): SaveResult {
+    session.baseline = Buffer.from(session.adapter.payload)
+    session.undo = []; session.redo = []; session.revision++; session.state = 'readyClean'
+    this.session = session
+    this.imports.clear(); this.sectionCache.clear(); this.emit()
+    return { cancelled: false, session: this.snapshot()!, message }
+  }
+  private saveSingle(session: OpenSession, output: Buffer, destination = session.path): SaveResult {
+    this.backups.checkSource(destination)
+    const format = session.adapter.meta.formatId
+    const original = existsSync(destination) ? readFileSync(destination) : null
+    if (!relative(session.path, destination) && (!original || hash(original) !== session.fingerprint)) throw new Error('磁盘上的存档已被外部修改，请另存为或重新读取')
+    if (original) {
+      if (!lstatSync(destination).isFile()) throw new Error('请选择普通存档文件')
+      this.backups.create(format, destination, new Map([[basename(destination), original]]))
+      if (!readFileSync(destination).equals(original)) throw new Error('备份期间存档已被外部修改')
+    }
+    this.atomicWrite(destination, output)
     try {
-      if (!targetPath) { if (!existsSync(session.path) || hash(readFileSync(session.path)) !== session.fingerprint) throw new Error('磁盘上的存档已被外部修改，请另存为或重新读取'); backup = `${session.path}.backup-${new Date().toISOString().replace(/[:.]/g, '-')}`; copyFileSync(session.path, backup) }
-      this.atomicWrite(destination, output)
       const written = readFileSync(destination)
       if (!written.equals(output)) throw new Error('保存后的文件与待写入数据不一致')
       const reopened = createAdapter(written, { contentGameId: session.adapter.meta.contentGameId, formatId: session.adapter.meta.formatId }, basename(destination))
       if (session.adapter.selectedCharacter != null && reopened.characters().length > 1) reopened.selectCharacter(session.adapter.selectedCharacter)
       const reopenedErrors = reopened.validate().filter(issue => issue.severity === 'error')
       if (reopenedErrors.length) throw new Error(`保存后复核失败：${reopenedErrors.map(issue => issue.message).join('；')}`)
-      session.path = destination; session.fingerprint = hash(output); session.baseline = Buffer.from(session.adapter.payload); session.undo = []; session.redo = []; session.revision += 1; session.state = 'readyClean'; this.sectionCache.clear(); this.emit(); return { cancelled: false, session: this.snapshot()!, message: `已安全保存并复核 ${basename(destination)}` }
     } catch (error) {
-      if (backup && existsSync(backup)) this.atomicWrite(destination, readFileSync(backup))
-      session.state = 'readyDirty'; this.emit(); throw error
+      if (existsSync(destination) && readFileSync(destination).equals(output)) {
+        if (original) this.atomicWrite(destination, original)
+        else unlinkSync(destination)
+      }
+      throw error
     }
+    session.path = destination; session.fingerprint = hash(output)
+    const warning = original ? this.backups.rotate(format, destination) : ''
+    return this.finishSave(session, `已安全保存并复核 ${basename(destination)}${warning}`)
   }
-  private savePsp(session: OpenSession, targetPath?: string): SaveResult {
+  private savePsp(session: OpenSession, targetPath?: string, snapshot?: { bin: Buffer; sfo: Buffer }): SaveResult {
     const adapter = session.adapter
     const files = session.pspFiles
     if (!(adapter instanceof Mhp2gSaveAdapter || adapter instanceof Mhp3SaveAdapter) || !files) throw new Error('PSP 成对文件会话缺失')
-    session.state = 'saving'; this.emit()
-    try {
-      const pair = adapter.serializePair()
-      const verify = (written: { bin: Buffer; sfo: Buffer }) => {
-        const reopened = openSaveAdapter(written.bin, files.format.formatId, files.format.bin, { sfoBytes: written.sfo, profile: adapter.profile })
-        if (!reopened.payload.equals(adapter.payload) || reopened.validate().some(d => d.severity === 'error')) throw new Error('PSP 保存后解密重读与修改草稿不一致')
-      }
-      const result = files.save(pair, verify, targetPath)
-      session.pspFiles = result.files; session.path = join(result.files.directory, files.format.bin); session.fingerprint = hash(pair.bin)
-      session.baseline = Buffer.from(adapter.payload); session.undo = []; session.redo = []; session.revision++; session.state = 'readyClean'
-      this.sectionCache.clear(); this.emit()
-      return { cancelled: false, session: this.snapshot()!, message: `已保存并重读复核 ${files.format.bin} / PARAM.SFO${result.backup ? '，原文件已成对备份' : '，完整副本已建立'}` }
-    } catch (error) { session.state = adapter.payload.equals(session.baseline) ? 'readyClean' : 'readyDirty'; this.emit(); throw error }
+    const pair = snapshot ?? adapter.serializePair()
+    const verify = (written: { bin: Buffer; sfo: Buffer }) => {
+      const reopened = openSaveAdapter(written.bin, files.format.formatId, files.format.bin, { sfoBytes: written.sfo, profile: adapter.profile })
+      if (!reopened.payload.equals(adapter.payload) || reopened.validate().some(d => d.severity === 'error')) throw new Error('PSP 保存后解密重读与修改草稿不一致')
+    }
+    const result = files.save(pair, verify, targetPath)
+    session.pspFiles = result.files; session.path = join(result.files.directory, files.format.bin); session.fingerprint = hash(pair.bin)
+    return this.finishSave(session, `已保存并重读复核 ${files.format.bin} / PARAM.SFO${result.backup ? '，原文件已成对备份' : '，完整副本已建立'}${result.warning ?? ''}`)
   }
   exportBox(request: SaveExportRequest, targetPath: string) {
     const session = this.requireIdentity(request.sessionId, request.revision)

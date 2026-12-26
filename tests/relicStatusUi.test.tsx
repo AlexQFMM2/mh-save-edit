@@ -73,7 +73,7 @@ describe('MH4G relic status maximum choices', () => {
 
   it('preserves unrecognized status bytes and keeps element and bowgun choices separate', () => {
     expect(relicLookupOptions([], 'status_value', 19, 'low', 0xfe)[0]).toMatchObject({ value: '254', label: expect.stringContaining('保持原样') })
-    expect(relicLookupOptions([], 'attribute_value', 19, 'low', 0x60)).toEqual([{ value: '96', label: expect.stringContaining('未识别') }])
+    expect(relicLookupOptions([], 'attribute_value', 19, 'low', 0x60)[0]).toMatchObject({ value: '96', label: expect.stringContaining('未识别') })
     for (const saveType of [11, 12]) expect(relicLookupOptions([], 'status_value', saveType, 'medium', 0)).toHaveLength(1)
   })
 
@@ -82,5 +82,47 @@ describe('MH4G relic status maximum choices', () => {
     const choices = relicLookupOptions(lookups, 'status_value', 19, 'low', 14)
     expect(choices.map(option => option.label)).toEqual(['200', '1000（扩展最大值）'])
     expect(relicLookupOptions(lookups, 'status_value', 19, 'low', 0x14)[0]).toMatchObject({ value: '20', label: expect.stringContaining('保持原样') })
+  })
+})
+
+describe('MH4G element tiers and upgrade-dependent attack', () => {
+  it.each(weapons)('offers a verified element index for $name', weapon => {
+    const rows = [0, 25, 28, 133].map(code => {
+      const row = lookup(weapon.saveType, weapon.variant, code, String(code))
+      row.payload.domain = 'attribute_value'
+      return row
+    })
+    const options = (value: number) => relicLookupOptions(rows, 'attribute_value', weapon.saveType, weapon.variant, value)
+    expect(options(0).map(option => Number(option.value))).toEqual([0, 25, weapon.code + 0x26])
+    expect(options(28)[0].label).toContain('超限')
+    if (weapon.variant === 'low') expect(options(133)[0].label).toContain('1170')
+  })
+
+  it('preserves the old element byte until an explicit change and keeps all unrelated bytes', () => {
+    const before = instance(19, 0x85)
+    before.recordHex = before.recordHex.slice(0, 10) + '01' + before.recordHex.slice(12)
+    const onChange = vi.fn()
+    render(<RelicWeaponAdvancedFields instance={before} saveType={19} weaponTypeId={11} lookups={[]} decorations={[]} onChange={onChange} />)
+    expect(screen.getByRole('status').textContent).toContain('可能无法接任务')
+    expect(onChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '属性 / 异常值' }))
+    fireEvent.click(screen.getByRole('option', { name: '1000（扩展最大值）' }))
+    expect(onChange.mock.calls[0][0].recordHex).toBe(before.recordHex.slice(0, 8) + '86' + before.recordHex.slice(10))
+  })
+
+  it('shows the native raw attack with the active upgrade and weapon-specific bonus', () => {
+    function label(type: number, code: number, level: number, bonus = 0) {
+      const row = lookup(type, 'test', code, '170 | |')
+      row.payload.domain = 'attack_tier'
+      const record = Buffer.alloc(28)
+      record[14] = level
+      record[15] = bonus
+      return relicLookupOptions([row], 'attack_tier', type, 'test', code, record.toString('hex'))[0].label
+    }
+    expect(label(19, 91, 1)).toMatch(/^攻击 100（/)
+    expect(label(7, 91, 0, 2)).toMatch(/^攻击 375（/)
+    expect(label(11, 28, 1)).toMatch(/^攻击 255（/)
+    expect(label(11, 28, 2)).toMatch(/^攻击 80（/)
+    expect(label(9, 10, 3, 1)).toBe('攻击 220')
   })
 })

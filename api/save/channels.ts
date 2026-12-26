@@ -10,6 +10,7 @@ export const saveChannels = {
   redo: 'save:redo',
   validate: 'save:validate',
   saveCurrent: 'save:save-current',
+  manageBackups: 'save:manage-backups',
   saveAs: 'save:save-as',
   close: 'save:close',
   previewImport: 'save:preview-import',

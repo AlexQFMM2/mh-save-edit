@@ -86,6 +86,7 @@ describe('SaveCatalogResolver', () => {
       INSERT INTO catalog_armors VALUES('mhgu',88,'测试头盔','Test Helm','',NULL,'head');
       INSERT INTO catalog_palico_weapons VALUES('mhgu',44,144,'测试猫剑','Test Cat Sword','',NULL);
       INSERT INTO catalog_palico_armors VALUES('mhgu',45,145,'测试猫头','Test Cat Helm','',NULL,'head');
+      INSERT INTO catalog_palico_armors VALUES('mhgu',46,145,'测试猫身','Test Cat Body','',NULL,'body');
       INSERT INTO catalog_decorations VALUES('mhgu',101,'达人珠',1);
       INSERT INTO catalog_skills VALUES('mhgu',18,'痛击');
       INSERT INTO cn__talismans VALUES(4,'天之护石','Creator Talisman');
@@ -99,6 +100,9 @@ describe('SaveCatalogResolver', () => {
     expect(resolver.equipment('mhgu', { ...base, kind: 'weapon', saveType: 7, saveId: 5 })).toMatchObject({ weaponKey: 'greatsword:7:5:2', decorationLabels: [{ saveId: 101, nameCn: '达人珠', slots: 1 }] })
     expect(resolver.equipment('mhgu', { ...base, kind: 'armor', saveType: 1, saveId: 9 })).toMatchObject({ armorDexId: 88 })
     expect(resolver.equipment('mhgu', { ...base, kind: 'palico-weapon', saveType: 22, saveId: 144, decorations: [] })).toMatchObject({ palicoEquipmentId: 44, nameCn: '测试猫剑' })
+    expect(resolver.resolveEquipmentIdentity('mhgu', 23, 145, true)?.nameCn).toBe('测试猫头')
+    expect(resolver.resolveEquipmentIdentity('mhgu', 24, 145, true)?.nameCn).toBe('测试猫身')
+    expect(resolver.equipmentSearchKeys('mhgu', '测试猫身', true)).toContain('24:145')
     expect(resolver.equipment('mhgu', { ...base, kind: 'charm', saveType: 6, saveId: 4, skill1Id: 18, skill1Points: 5 })).toMatchObject({ nameCn: '天之护石', skill1NameCn: '痛击' })
     expect(resolver.equipmentSearchKeys('mhgu', '天之', false)).toContain('6:4')
     expect(resolver.palicoGenerationRules()).toEqual({
@@ -109,4 +113,21 @@ describe('SaveCatalogResolver', () => {
     })
     resolver.close()
   })
+})
+
+it('refuses stale GU equipment identities before lookup or writing without blocking unrelated catalogs', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'gu-legacy-'))
+  directories.push(directory)
+  const db = new Database(join(directory, 'mhgu.sqlite'))
+  db.exec(`CREATE TABLE catalog_palico_sources (game_id TEXT);
+    CREATE TABLE meta (key TEXT PRIMARY KEY,value TEXT);
+    CREATE TABLE cn__armor_head(id INTEGER,name TEXT,english TEXT,rarity INTEGER);
+    INSERT INTO cn__armor_head VALUES(88,'外观','Appearance',1);`)
+  db.close()
+  const resolver = new SaveCatalogResolver(directory)
+  try {
+    expect(() => resolver.resolveEquipmentIdentity('mhgu', 22, 88, true)).toThrow(/猎猫装备资料过旧/)
+    expect(() => resolver.equipmentSearchKeys('mhgu', '测试', true)).toThrow(/资料过旧/)
+    expect(resolver.searchArmorAppearances({ gameId: 'mhgu', saveType: 1, page: 1, pageSize: 10 }).items[0].appearanceId).toBe(88)
+  } finally { resolver.close() }
 })

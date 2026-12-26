@@ -33,7 +33,7 @@ function createWindow() {
 let disposeCatalog: (() => void) | undefined
 let disposeLoadout: (() => void) | undefined
 let saveIpc: RegisteredSaveIpc | undefined
-app.whenReady().then(() => { const dataDir = resolveCatalogDataDir(app.isPackaged, process.resourcesPath); disposeCatalog = registerCatalogIpc(dataDir); disposeLoadout = registerLoadoutIpc(dataDir, join(app.getPath('userData'), 'state')); saveIpc = registerSaveIpc(dataDir); createWindow(); app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow() }) })
+app.whenReady().then(() => { const dataDir = resolveCatalogDataDir(app.isPackaged, process.resourcesPath); disposeCatalog = registerCatalogIpc(dataDir); disposeLoadout = registerLoadoutIpc(dataDir, join(app.getPath('userData'), 'state')); saveIpc = registerSaveIpc(dataDir, join(app.getPath('userData'), 'state', 'save-backups')); createWindow(); app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow() }) })
 // Keep the save service alive while BrowserWindow emits `close`; its dirty guard
 // must run before IPC handlers and the in-memory document are disposed.
 app.on('will-quit', () => { saveIpc?.dispose(); disposeLoadout?.(); disposeCatalog?.() })

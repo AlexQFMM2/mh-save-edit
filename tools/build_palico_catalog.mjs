@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { modernMonsterText } from '../api/catalog/monsterNaming.mjs'
+import { palicoBinding, upgradePalicoArmorKey, auditPalicoBindings } from './runtime/mhguPalico.mjs'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -270,7 +272,7 @@ function ensureSchema(db) {
       part TEXT NOT NULL, rarity INTEGER NOT NULL, defense INTEGER NOT NULL,
       fire_res INTEGER NOT NULL, water_res INTEGER NOT NULL, thunder_res INTEGER NOT NULL, ice_res INTEGER NOT NULL, dragon_res INTEGER NOT NULL,
       price INTEGER NOT NULL, image_key TEXT NOT NULL, icon_path TEXT, source TEXT NOT NULL,
-      PRIMARY KEY(game_id,equipment_id), UNIQUE(game_id,dex_id), UNIQUE(game_id,save_id)
+      PRIMARY KEY(game_id,equipment_id), UNIQUE(game_id,dex_id), UNIQUE(game_id,part,save_id)
     );
     CREATE TABLE IF NOT EXISTS catalog_palico_armor_materials (
       game_id TEXT NOT NULL, equipment_id INTEGER NOT NULL, row_id INTEGER NOT NULL, item_save_id INTEGER NOT NULL, quantity INTEGER NOT NULL, source TEXT NOT NULL,
@@ -388,8 +390,10 @@ const insertArmor = db.prepare('INSERT INTO catalog_palico_armors VALUES(?,?,?,?
 const insertArmorMaterial = db.prepare('INSERT INTO catalog_palico_armor_materials VALUES(?,?,?,?,?,?)')
 const insertSource = db.prepare('INSERT INTO catalog_palico_sources VALUES(?,?,?,?)')
 
+const saveId = palicoBinding(db)
 const transaction = db.transaction(() => {
   for (const table of ['catalog_palico_armor_materials','catalog_palico_armors','catalog_palico_weapon_materials','catalog_palico_weapons','catalog_palico_generation_pool','catalog_palico_forte_grants','catalog_palico_generation_patterns','catalog_palico_skill_unlocks','catalog_palico_type_skills','catalog_palico_skills','catalog_palico_support_move_unlocks','catalog_palico_type_support_moves','catalog_palico_support_moves','catalog_palico_types','catalog_palico_sources']) db.prepare(`DELETE FROM ${table} WHERE game_id='mhgu'`).run()
+  upgradePalicoArmorKey(db)
   for (const scope of ['normal_move', 'charisma_move', 'skill']) {
     const fixed = scope === 'skill' ? 4 : 6
     for (const [patternId, weight, sequence] of nativeRules.patterns[scope] ?? []) {
@@ -423,7 +427,7 @@ const transaction = db.transaction(() => {
       if (!relation || integer(relation.supportMoveId) !== id) throw new Error(`支援行动 ${id} 的原生解锁索引 ${native.nativeUnlockId} 未闭合`)
       const monsterId = integer(relation.monsterId)
       const monster = monsterById.get(monsterId)
-      if (!monster || clean(monster.name_cn) !== clean(relation.monsterNameCn)) throw new Error(`支援行动 ${id} 的解锁怪物 ${monsterId} 未映射`)
+      if (!monster || modernMonsterText(clean(monster.name_cn)) !== modernMonsterText(clean(relation.monsterNameCn))) throw new Error(`支援行动 ${id} 的解锁怪物 ${monsterId} 未映射`)
       insertMoveUnlock.run('mhgu', id, `monster:${monsterId}`, native.nativeUnlockId, 'monster', null, monsterId, `狩猎「${monster.name_cn}」后解锁。`, `Unlock by hunting ${monster.name_en}.`, 'verified', 'resident.arc:spt_act_base.UnlockMonsterID+fixed Axibug revision')
     } else {
       const innate = innateMoveIds.has(id)
@@ -457,7 +461,7 @@ const transaction = db.transaction(() => {
     const specialization = specializations.get(integer(row.PeliWpn_Type_ID)) ?? {}; const special = specialNames.get(integer(row.SpAtk_ID)) ?? {}
     const iconKey = `Wpn_${row.Part}${String(row.Rare).padStart(2, '0')}`; const iconPath = weaponIcons[iconKey]
     if (!iconPath) throw new Error(`猫武器 ${id} 缺少图标 ${iconKey}`)
-    insertWeapon.run('mhgu', id, id, id, clean(names.PeliWpn_Name_1), clean(names.PeliWpn_Name_0), clean(names.PeliWpn_Name_3), ...descriptions, integer(row.Rare), row.Part === '21' ? 'cut' : 'blunt', integer(row.PeliWpn_Type_ID), clean(specialization.PeliWpn_Type_1), clean(specialization.PeliWpn_Type_0), integer(row.AtkD, 0), integer(row.AtkD_Affinity, 0), integer(row.AtkI, 0), integer(row.AtkI_Affinity, 0), integer(row.SpAtk_ID) >= 0 ? integer(row.SpAtk_ID) : null, clean(special.Wpn_SpAtk_1) || null, clean(special.Wpn_SpAtk_0) || null, Math.max(integer(row.AtkD_SpAtkPt, 0), integer(row.AtkI_SpAtkPt, 0)) || null, integer(row.Def, 0), sharpnessId, integer(row.Price, 0), iconPath, 'DB_PeliWpn.csv+native OWP')
+    insertWeapon.run('mhgu', id, id, saveId('weapon', clean(names.PeliWpn_Name_0), integer(row.Rare)), clean(names.PeliWpn_Name_1), clean(names.PeliWpn_Name_0), clean(names.PeliWpn_Name_3), ...descriptions, integer(row.Rare), row.Part === '21' ? 'cut' : 'blunt', integer(row.PeliWpn_Type_ID), clean(specialization.PeliWpn_Type_1), clean(specialization.PeliWpn_Type_0), integer(row.AtkD, 0), integer(row.AtkD_Affinity, 0), integer(row.AtkI, 0), integer(row.AtkI_Affinity, 0), integer(row.SpAtk_ID) >= 0 ? integer(row.SpAtk_ID) : null, clean(special.Wpn_SpAtk_1) || null, clean(special.Wpn_SpAtk_0) || null, Math.max(integer(row.AtkD_SpAtkPt, 0), integer(row.AtkI_SpAtkPt, 0)) || null, integer(row.Def, 0), sharpnessId, integer(row.Price, 0), iconPath, 'DB_PeliWpn.csv+native OWP')
   }
   let materialRow = 0
   for (const row of csv(path.join(dexRoot, 'DB_ItmtoPeliWpn.csv'))) { const itemSaveId = itemByDex.get(integer(row.Itm_ID)); if (itemSaveId == null) throw new Error(`猫武器材料道具未映射 ${row.Itm_ID}`); insertWeaponMaterial.run('mhgu', integer(row.PeliWpn_ID), ++materialRow, itemSaveId, integer(row.Qty, 1), 'DB_ItmtoPeliWpn.csv') }
@@ -466,10 +470,12 @@ const transaction = db.transaction(() => {
     const descriptions = equipmentDescription(armorDescriptions, names, 'PeliAmr'); const part = row.Part === '11' ? 'head' : 'body'
     const iconKey = `Amr_${row.Part}${String(row.Rare).padStart(2, '0')}`; const iconPath = armorIcons[iconKey]
     if (!iconPath) throw new Error(`猫防具 ${id} 缺少图标 ${iconKey}`)
-    insertArmor.run('mhgu', id, id, id, clean(names.PeliAmr_Name_1), clean(names.PeliAmr_Name_0), clean(names.PeliAmr_Name_3), ...descriptions, part, integer(row.Rare), integer(row.Def), integer(row.Res_Fire), integer(row.Res_Water), integer(row.Res_Thunder), integer(row.Res_Ice), integer(row.Res_Dragon), integer(row.Price), clean(row.ImgFile), iconPath, 'DB_PeliAmr.csv+native OAR')
+    insertArmor.run('mhgu', id, id, saveId(part, clean(names.PeliAmr_Name_0), integer(row.Rare)), clean(names.PeliAmr_Name_1), clean(names.PeliAmr_Name_0), clean(names.PeliAmr_Name_3), ...descriptions, part, integer(row.Rare), integer(row.Def), integer(row.Res_Fire), integer(row.Res_Water), integer(row.Res_Thunder), integer(row.Res_Ice), integer(row.Res_Dragon), integer(row.Price), clean(row.ImgFile), iconPath, 'DB_PeliAmr.csv+native OAR')
   }
   materialRow = 0
   for (const row of csv(path.join(dexRoot, 'DB_ItmtoPeliAmr.csv'))) { const itemSaveId = itemByDex.get(integer(row.Itm_ID)); if (itemSaveId == null) throw new Error(`猫防具材料道具未映射 ${row.Itm_ID}`); insertArmorMaterial.run('mhgu', integer(row.PeliAmr_ID), ++materialRow, itemSaveId, integer(row.Qty, 1), 'DB_ItmtoPeliAmr.csv') }
+  auditPalicoBindings(db)
+  db.exec("INSERT OR REPLACE INTO meta VALUES ('palico_save_schema','mhgu-parts-v2')")
   required.forEach((file, index) => insertSource.run('mhgu', `input:${index + 1}`, path.relative(researchRoot, file).replaceAll(path.sep, '/'), fileSha256(file)))
 })
 

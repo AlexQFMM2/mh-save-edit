@@ -1,5 +1,5 @@
 import type { LoadoutRelicLookup } from '../../../api/loadout/types'
-import { getMh4gRelicStatusMaximum, isMh4gRelicLegacyStatusOverflow } from '../../../api/loadout/mh4gRelicStatus'
+import { relicMaximum, relicOverflowLabel, relicAttack } from '../../../api/loadout/mh4gRelicStatus'
 import type { SearchableSelectOption } from '../SearchableSelect/SearchableSelect'
 import { getRelicSharpnessProfile } from '../RelicSharpnessBar/RelicSharpnessBar'
 
@@ -69,15 +69,26 @@ function displayName(domain: string, variant: string, code: number, nameCn: stri
   return simpleTranslations[nameCn] ?? nameCn
 }
 
-export function relicLookupOptions(lookups: LoadoutRelicLookup[], domain: string, saveType: number, variant: string, value: number): SearchableSelectOption[] {
-  const maximum = domain === 'status_value' ? getMh4gRelicStatusMaximum(saveType) : null
+export function relicLookupOptions(lookups: LoadoutRelicLookup[], domain: string, saveType: number, variant: string, value: number, recordHex?: string): SearchableSelectOption[] {
+  const maximum = relicMaximum(domain, saveType)
+  const limit = domain === 'status_value' ? 0x11 : 0x19
+  const overflow = relicOverflowLabel(domain, saveType, value)
   const matched = lookups
     .filter(item => item.kind === 'equipment_lookup' && text(item.payload.domain) === domain && number(item.payload.save_type) === saveType && text(item.payload.variant) === variant)
-    .filter(item => !maximum || number(item.payload.code) <= 0x11)
+    .filter(item => !maximum || number(item.payload.code) <= limit)
     .sort((left, right) => number(left.payload.code) - number(right.payload.code))
   const values = matched.map((item, ordinal) => {
     const code = number(item.payload.code)
-    const nameCn = text(item.payload.name_cn)
+    let nameCn = text(item.payload.name_cn)
+    if (domain === 'attack_tier' && recordHex) {
+      const level = Number.parseInt(recordHex.slice(28, 30), 16)
+      const special = Number.parseInt(recordHex.slice(30, 32), 16)
+      const attack = relicAttack(saveType, code, firstNumber(nameCn), level, special)
+      if (code === 91 || code === 28) {
+        const hint = code === 91 ? '未强化时基础攻击 355' : '强化 1 时基础攻击 255'
+        nameCn = `${attack ?? '未核实'}（扩展档，${hint}）`
+      } else if (attack != null) nameCn = nameCn.replace(/^\d+/, String(attack))
+    }
     const nameEn = text(item.payload.name_en)
     const sharpness = domain === 'sharpness' && variant === 'melee' ? getRelicSharpnessProfile(code) : null
     const sharpnessKeywords = sharpness
@@ -93,7 +104,7 @@ export function relicLookupOptions(lookups: LoadoutRelicLookup[], domain: string
   const options = values.sort((left, right) => compareKeys(left.sortKey, right.sortKey)).map(item => item.option)
   if (!options.some(option => option.value === String(value))) options.unshift({
     value: String(value),
-    label: maximum && isMh4gRelicLegacyStatusOverflow(saveType, value) ? '1170（当前超限值）' : `当前参数未识别（原值 ${value}，保持原样）`,
+    label: overflow ? `${overflow}（当前超限值）` : `当前参数未识别（原值 ${value}，保持原样）`,
   })
   return options
 }

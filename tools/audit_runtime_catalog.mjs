@@ -4,6 +4,7 @@ import { assertPreparedMh4gRuntime, assertNoMh4gReportBytes } from './runtime/mh
 import { fileURLToPath } from 'node:url'
 import { auditCatalogSkillReferences } from './runtime/armorSkillMigration.mjs'
 import { assertPreparedGuCharmEvidence } from './runtime/prepareGuCharmEvidence.mjs'
+import { auditMhguBindings } from './runtime/repairMhguBindings.mjs'
 import { auditMh4gArmorIdentities } from './runtime/mh4gArmorIdentities.mjs'
 import { catalogIdentityRows, identityFingerprint } from '../api/terminology/catalogIdentity.mjs'
 
@@ -30,6 +31,7 @@ try {
         assertNoMh4gReportBytes(fs.readFileSync(fileURLToPath(new URL('../data/mh4g.sqlite', import.meta.url))))
       }
       if (gameId === 'mhgu') console.log('GU prepared slot evidence verified', assertPreparedGuCharmEvidence(db))
+      if (gameId === 'mhgu') console.log('GU / XX Palico and Hunter Art bindings verified', auditMhguBindings(db))
       console.log(`${gameId}: runtime catalog and terminology verified`)
     }
     finally { db.close() }

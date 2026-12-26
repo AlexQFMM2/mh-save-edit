@@ -9,6 +9,7 @@
 | release 基线、任务分支、审查、交接与发行入口 | [Git 工作流](development/git-workflow.md) |
 | 原版解包、Dex、宿主机只读查询与冻结输入 | [资料读取说明](development/data-sources.md) |
 | P2G 插件安装、测试、图鉴、配装与存档说明 | [P2G 文档](mhp2g/README.md) |
+| 历史备份移出与恢复、4G 发掘武器、GU／XX 猎猫装备与狩技任务 | [旧作修复与验收](handoffs/legacy-save-fixes/codex.md) |
 | P3 日版 PPSSPP 存档修改、本地安装与验收 | [P3 存档交接](handoffs/mhp3-save-editor/codex.md) |
 | P3 配装器（计划与实施批次） | [P3 配装器交接](handoffs/mhp3-loadout-builder/codex.md) |
 | P3 任务图鉴、资料来源和构建恢复 | [P3 任务图鉴](development/mhp3-quest-catalog.md) |

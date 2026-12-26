@@ -1,4 +1,5 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { SaveBackups } from '../api/save/backups'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
@@ -158,7 +159,7 @@ describe('P3 save format', () => {
     writeFileSync(path, old.bin)
     const sfo = join(root, 'PARAM.SFO')
     writeFileSync(sfo, old.sfo)
-    const files = new PspSaveFiles(path, P3_PSP)
+    const files = new PspSaveFiles(path, P3_PSP, new SaveBackups(mkRoot()))
     expect(() => files.save(next, () => {}, undefined, () => { throw new Error('synthetic failure') })).toThrow(/synthetic failure/)
     expect([readFileSync(path), readFileSync(sfo)]).toEqual([old.bin, old.sfo])
     writeFileSync(sfo, 'external')
