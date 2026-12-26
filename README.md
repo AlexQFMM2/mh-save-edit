@@ -2,9 +2,9 @@
 
 基于 React、Electron 和 TypeScript 的离线 Monster Hunter 图鉴、配装器与存档编辑器，支持 MHP2G、MHP3、MH3G、MH4G 和 MHGU／XX。
 
-**当前应用版本为 v0.1.19。** 修复 MHP3 装备箱和配装中的护石图标，内置运行资源 v10。 [Windows 下载](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/v0.1.19) · [版本说明](docs/releases/v0.1.19.md)
+**当前应用版本为 v0.1.20。** 修复存档备份、MH4G 发掘武器、GU／XX 猎猫装备和狩技任务关联。 [Windows 下载](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/v0.1.20) · [版本说明](docs/releases/v0.1.20.md)
 
-**开发分支修复**　遇到游戏内保存失败或重开回档时，请先退出游戏并完整备份存档目录。旧版备份的移出方法和 4G 发掘武器、GU／XX 猎猫装备与狩技修订见[操作说明](docs/handoffs/legacy-save-fixes/codex.md)。这些修复尚未包含在 v0.1.19 中。
+**旧版用户**　遇到游戏内保存失败或重开回档时，请先退出游戏并完整备份存档目录，再用新版移出旧备份。详见[操作说明](docs/handoffs/legacy-save-fixes/codex.md)。
 
 **PPSSPP 中文插件：[test.4](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/mhp2g-zh-v0.1.0-test.4)**。与图鉴同步装饰品译名及相关教程／对白，单独安装到 PPSSPP 记忆棒目录；用于日文原版 MHP2G。安装方法与测试范围见该 Release。
 
