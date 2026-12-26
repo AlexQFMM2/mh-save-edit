@@ -91,8 +91,8 @@ export class QuestCatalogRepository {
   }
 
   private relations(identity:QuestIdentity):QuestRelation[]{
-    const rows=this.db.prepare(`SELECT r.*,CASE WHEN r.target_quest_key=? THEN 'prerequisite' ELSE 'unlocks' END direction,q.quest_key related_key,q.name_cn,q.name_en FROM catalog_quest_relations r JOIN catalog_quests q ON q.game_id=r.game_id AND q.quest_key=CASE WHEN r.target_quest_key=? THEN r.source_quest_key ELSE r.target_quest_key END WHERE r.game_id=? AND (r.source_quest_key=? OR r.target_quest_key=?) AND r.evidence_status!='conflict' ORDER BY r.group_key,r.row_id`).all(identity.questKey,identity.questKey,identity.gameId,identity.questKey,identity.questKey) as Row[]
-    return rows.map(row=>({id:int(row.row_id),direction:String(row.direction) as QuestRelation['direction'],operator:String(row.condition_operator) as QuestRelation['operator'],quest:{gameId:identity.gameId,questKey:String(row.related_key),nameCn:String(row.name_cn),nameEn:String(row.name_en)},sourceText:String(row.source_text),evidenceStatus:String(row.evidence_status) as EvidenceStatus}))
+    const rows=this.db.prepare(`SELECT r.*,CASE WHEN r.target_quest_key=? THEN 'prerequisite' ELSE 'unlocks' END direction,q.quest_key related_key,q.name_cn,q.name_en,q.level_name_cn FROM catalog_quest_relations r JOIN catalog_quests q ON q.game_id=r.game_id AND q.quest_key=CASE WHEN r.target_quest_key=? THEN r.source_quest_key ELSE r.target_quest_key END WHERE r.game_id=? AND (r.source_quest_key=? OR r.target_quest_key=?) AND r.evidence_status!='conflict' ORDER BY r.group_key,r.row_id`).all(identity.questKey,identity.questKey,identity.gameId,identity.questKey,identity.questKey) as Row[]
+    return rows.map(row=>({id:int(row.row_id),direction:String(row.direction) as QuestRelation['direction'],operator:String(row.condition_operator) as QuestRelation['operator'],quest:{gameId:identity.gameId,questKey:String(row.related_key),levelNameCn:String(row.level_name_cn),nameCn:String(row.name_cn),nameEn:String(row.name_en)},sourceText:String(row.source_text),evidenceStatus:String(row.evidence_status) as EvidenceStatus}))
   }
 }
 

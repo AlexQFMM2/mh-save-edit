@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-import { normalizeSearch, hubRank, guQuests, hunterArtQuestRefs, questConditionFields } from './runtime/mhguHunterArts.mjs'
+import { arenaRoutes, clearBuiltArenaQuests, installArenaQuests } from './runtime/mhguArena.mjs'
+import { loadMonsterMappings } from './lib/monsterMappings.mjs'
+import { checkHunterArtBindings, hunterArtSchema, normalizeSearch, hubRank, guQuests, hunterArtQuestRefs, questConditionFields } from './runtime/mhguHunterArts.mjs'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import Database from 'better-sqlite3'
 import { parseCsv } from './lib/csv.mjs'
-import { parseArc } from './lib/mhQuestArc.mjs'
+import { parseArc, readQuestArchive } from './lib/mhQuestArc.mjs'
 
 const projectRoot = path.resolve(import.meta.dirname, '..')
 const args = process.argv.slice(2)
@@ -233,6 +235,7 @@ function buildGame(gameId, spec, hunterArtSources) {
   const insertTerm = db.prepare('INSERT INTO catalog_quest_search_terms (game_id,quest_key,term_kind,label,normalized_text) VALUES (?,?,?,?,?)')
 
   const transaction = db.transaction(() => {
+    if (gameId === 'mhgu') clearBuiltArenaQuests(db)
     const quests = db.prepare('SELECT * FROM catalog_quests WHERE game_id=? ORDER BY level_id,COALESCE(dex_id,999999),quest_key').all(gameId)
     if (quests.length !== spec.questCount) throw new Error(`${gameId}: expected ${spec.questCount} quests, received ${quests.length}`)
     quests.forEach((quest, index) => {
@@ -255,9 +258,11 @@ function buildGame(gameId, spec, hunterArtSources) {
     if (gameId === 'mhgu') {
       installNativeQuestRewards(db, nativeReport, itemsBySave, insertReward)
       installActivityRewards(db, nativeReport, hunterArtSources.activity, insertSpecial)
-      installHunterArts(db, hunterArtSources, insertSpecial)
-      db.exec("INSERT OR REPLACE INTO meta VALUES ('hunter_art_quest_schema','mhgu-917516-v2')")
       installQuestWikiRelations(db, hunterArtSources.questWiki, insertRelation, insertSpecial)
+      installArenaQuests(db)
+      verifyArenaArchives(db)
+      installHunterArts(db, hunterArtSources, insertSpecial)
+      db.prepare("INSERT OR REPLACE INTO meta VALUES ('hunter_art_quest_schema',?)").run(hunterArtSchema)
     }
 
     const allQuests = db.prepare('SELECT * FROM catalog_quests WHERE game_id=?').all(gameId)
@@ -276,6 +281,7 @@ function buildGame(gameId, spec, hunterArtSources) {
   })
   transaction()
 
+  if (gameId === 'mhgu') checkHunterArtBindings(db)
   const foreignKeys = db.pragma('foreign_key_check')
   if (foreignKeys.length) throw new Error(`${gameId}: foreign key validation failed`)
   const counts = {
@@ -300,6 +306,28 @@ function buildGame(gameId, spec, hunterArtSources) {
 function addSearchTerm(statement, gameId, questKey, kind, label) {
   const normalized = normalizeSearch(label)
   if (normalized) statement.run(gameId, questKey, kind, plainWiki(label), normalized)
+}
+
+function verifyArenaArchives(db) {
+  const mappings = loadMonsterMappings(researchRoot)
+  for (const route of arenaRoutes) {
+    const file = route.nativeId + '.arc'
+    const read = (game, lang) => readQuestArchive(path.join(researchRoot, 'mhgu/romfs', game + '-quests', file), lang)
+    const { quest, text: cn } = read('mhgu', 'chS')
+    const { text: en } = read('mhgu', 'eng')
+    const xx = read('mhxx', 'jpn')
+    const row = db.prepare("SELECT * FROM catalog_quests WHERE game_id='mhgu' AND quest_key=?").get('mhgu:' + route.nativeId)
+    if (quest.questId !== Number(route.nativeId.slice(1)) || !quest.core.equals(xx.quest.core) ||
+        quest.nativeStar !== row.star || mappings.nativeQuestTypes.get(quest.nativeTypeId) !== row.quest_type_id ||
+        quest.nativeLocationId !== route.nativeMap || mappings.nativeLocations.get(quest.nativeLocationId) !== row.location_id ||
+        quest.nativeLargeMonsterIds.length !== 1 || quest.nativeLargeMonsterIds[0] !== route.nativeMonster ||
+        mappings.nativeLargeMonsters.get(quest.nativeLargeMonsterIds[0]) !== route.monsterId ||
+        quest.timeMinutes !== row.time_minutes || ['fee','reward','reward2','hrp','hrp2'].some(key => quest[key] !== row[key]) ||
+        cn.title !== row.name_cn || en.title !== row.name_en || xx.text.title !== row.name_jp ||
+        cn.goal !== row.goal_cn || en.goal !== row.goal_en) {
+      throw new Error(`斗技大会与原版任务资料不符 ${file}`)
+    }
+  }
 }
 
 function installNativeQuestRewards(db, report, itemsBySave, insertReward) {
@@ -372,9 +400,6 @@ function parseStandaloneUnlock(value, monstersByName) {
 
   match = value.match(/Complete\s*(\d+)\s+(.+?)\s+Quests?\.?$/iu)
   if (match) return { kind: 'contribution', condition: { kind: 'villageQuestCount', village: clean(match[2]), minimum: Number(match[1]) } }
-
-  match = value.match(/Complete the Arena Quest\s+["“](.+?)["”]/iu)
-  if (match) return { kind: 'other', condition: { kind: 'arenaQuest', name: clean(match[1]) } }
 
   match = value.match(/(?:Hunt|Slay)\s+(?:an?\s+)?(.+?)[.!]?$/iu)
   if (match) {

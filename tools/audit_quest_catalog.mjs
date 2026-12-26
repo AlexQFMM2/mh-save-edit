@@ -2,13 +2,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import Database from 'better-sqlite3'
+import { checkHunterArtBindings } from './runtime/mhguHunterArts.mjs'
 
 const projectRoot=path.resolve(import.meta.dirname,'..')
 const args=process.argv.slice(2)
 const researchIndex=args.indexOf('--research-root')
 const researchRoot=path.resolve(projectRoot,researchIndex>=0?args[researchIndex+1]:'../research')
 const dataRoot=path.join(researchRoot,'generated/mh-save-edit/catalog/data')
-const expected={mh3g:{quests:364,dexRewards:6560},mh4g:{quests:572,dexRewards:13012},mhgu:{quests:1356,dexRewards:37569}}
+const expected={mh3g:{quests:364,dexRewards:6560},mh4g:{quests:572,dexRewards:13012},mhgu:{quests:1358,dexRewards:37569}}
 const verifiedHunterArtQuestPairs=[[21,'dex:783'],[33,'dex:758'],[45,'dex:772'],[57,'dex:781'],[69,'dex:757'],[93,'dex:764'],[105,'dex:757'],[117,'dex:754'],[129,'dex:781'],[141,'dex:764'],[153,'dex:758'],[165,'dex:772'],[177,'dex:783'],[189,'dex:754']]
 const results=[]
 for(const[gameId,counts]of Object.entries(expected)){
@@ -24,6 +25,7 @@ for(const[gameId,counts]of Object.entries(expected)){
   if(value.dexRewards!==counts.dexRewards)throw new Error(`${gameId}: expected ${counts.dexRewards} Dex rewards, received ${value.dexRewards}`)
   if(value.unmappedRewards!==0)throw new Error(`${gameId}: ${value.unmappedRewards} rewards have no item`)
   if(gameId==='mhgu'){
+    value.hunterArtReferences=checkHunterArtBindings(db)
     value.nativeRewards=db.prepare("SELECT count(*) count FROM catalog_quest_rewards WHERE quest_key LIKE 'mhgu:%'").get().count
     value.hunterArts=db.prepare("SELECT count(*) count FROM catalog_hunter_arts WHERE game_id='mhgu' AND is_placeholder=0").get().count
     value.hunterArtPlaceholders=db.prepare("SELECT count(*) count FROM catalog_hunter_arts WHERE game_id='mhgu' AND is_placeholder=1").get().count

@@ -78,14 +78,28 @@ function Condition({ condition, onSelectQuest, onSelectMonster }: { condition: H
   switch (condition.kind) {
     case 'initial': return <p className="hunter-art-detail-panel__condition-text">游戏开始时即可使用。</p>
     case 'sourceText': return <p className="hunter-art-detail-panel__condition-text">{condition.text}</p>
-    case 'quest': return <button className="hunter-art-detail-panel__relation-button" type="button" onClick={() => onSelectQuest(condition.questKey)}>{condition.levelNameCn && condition.levelNameCn + ' · '}{condition.nameCn || condition.nameEn}</button>
+    case 'quest': {
+      const target = <button className="hunter-art-detail-panel__relation-button" type="button" onClick={() => onSelectQuest(condition.questKey)}>{condition.levelNameCn && condition.levelNameCn + ' · '}{condition.nameCn || condition.nameEn}</button>
+      if (!condition.arena) return target
+      const { prerequisite, rankAReported } = condition.arena
+      return (
+        <div className="hunter-art-detail-panel__condition-group">
+          <p className="hunter-art-detail-panel__condition-text">先完成前置任务，开放斗技大会的对应挑战。</p>
+          <button className="hunter-art-detail-panel__relation-button" type="button" onClick={() => onSelectQuest(prerequisite.questKey)}>
+            {prerequisite.levelNameCn} · {prerequisite.nameCn}
+          </button>
+          <p className="hunter-art-detail-panel__condition-text">在集会所找斗技场教官，接取并完成以下任务。</p>
+          {target}
+          {rankAReported && <p className="hunter-art-detail-panel__condition-text">建议达到 A 级以上。日文《攻略大百科》列有评级要求，英文 Wiki 未注明。</p>}
+        </div>
+      )
+    }
     case 'hunterRank': return <p className="hunter-art-detail-panel__condition-text">猎人等级达到 HR {condition.minimum}</p>
     case 'villageContribution': return <p className="hunter-art-detail-panel__condition-text">{condition.village}村贡献度达到 {condition.minimum}</p>
     case 'villageQuestCount': return <p className="hunter-art-detail-panel__condition-text">完成 {condition.village}村任务 {condition.minimum} 个</p>
     case 'palicoLevel': return <p className="hunter-art-detail-panel__condition-text">任一随从等级达到 {condition.minimum}</p>
     case 'huntMonster': return <button className="hunter-art-detail-panel__relation-button" type="button" onClick={() => onSelectMonster(condition.monsterId)}>狩猎{condition.nameCn} × {condition.quantity}</button>
     case 'npcConversation': return <p className="hunter-art-detail-panel__condition-text">与 {condition.npcName} 对话</p>
-    case 'arenaQuest': return <p className="hunter-art-detail-panel__condition-text">完成斗技场任务“{condition.name}”</p>
     case 'all':
     case 'any':
       return (

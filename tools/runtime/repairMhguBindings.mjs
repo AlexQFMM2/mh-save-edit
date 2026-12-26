@@ -1,11 +1,11 @@
 import { auditPalicoBindings, repairPalicoBindings } from './mhguPalico.mjs'
-import { checkHunterArtBindings } from './mhguHunterArts.mjs'
+import { checkHunterArtBindings, hunterArtSchema } from './mhguHunterArts.mjs'
 
 function versions(db) {
   const value = db.prepare('SELECT value FROM meta WHERE key=?').pluck()
   return {
     palico: value.get('palico_save_schema') === 'mhgu-parts-v2',
-    arts: value.get('hunter_art_quest_schema') === 'mhgu-917516-v2',
+    arts: value.get('hunter_art_quest_schema') === hunterArtSchema,
   }
 }
 
@@ -26,7 +26,7 @@ export function repairMhguBindings(db) {
       if (!palico) repairPalicoBindings(db)
       if (!arts) {
         checkHunterArtBindings(db, true)
-        db.exec("INSERT OR REPLACE INTO meta VALUES ('hunter_art_quest_schema','mhgu-917516-v2')")
+        db.prepare("INSERT OR REPLACE INTO meta VALUES ('hunter_art_quest_schema',?)").run(hunterArtSchema)
       }
       return auditMhguBindings(db)
     })()

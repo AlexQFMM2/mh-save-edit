@@ -12,7 +12,7 @@ export function QuestRewardsSection({ quest, onSelectItem, onSelectHunterArt }: 
 
   return (
     <div className="quest-rewards-section">
-      {quest.rewards.length === 0 && <p className="quest-rewards-section__empty">{quest.p2g?.source === 'wiki' || quest.p3?.source.kind === 'reference' ? '普通道具奖励未收录。' : '没有普通道具奖励。'}</p>}
+      {quest.rewards.length === 0 && <p className="quest-rewards-section__empty">{quest.p2g?.source === 'wiki' || quest.p3?.source.kind === 'reference' || quest.systemKey === 'arena' ? '普通道具奖励未收录。' : '没有普通道具奖励。'}</p>}
       {quest.p2g && <p className="quest-rewards-section__source">{quest.p2g.source === 'native' ? '概率为每次随机抽选的权重；首项保证与随机抽选分别展示，不代表整场获得率。奖励按组顺序处理，总输出最多 16 格。' : '数量和概率留空表示 Wiki 未收录。'}</p>}
       {quest.p3?.source.kind === 'native' && <p className="quest-rewards-section__source">原始权重用于随机抽选。同一组的首项保证道具也保留在随机池中。</p>}
       {quest.p3?.source.kind === 'reference' && <p className="quest-rewards-section__source">独立资料中已绑定的奖励道具与数量。</p>}

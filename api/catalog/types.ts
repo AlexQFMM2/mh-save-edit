@@ -288,7 +288,7 @@ export type QuestRelation = {
   id: number
   direction: 'prerequisite' | 'unlocks'
   operator: 'all' | 'any'
-  quest: QuestRelationTarget
+  quest: QuestRelationTarget & { levelNameCn?: string }
   sourceText: string
   evidenceStatus: EvidenceStatus
 }
@@ -331,7 +331,18 @@ export type QuestCatalogFacets = {
 export type HunterArtUnlockKind = 'initial' | 'quest' | 'hunterRank' | 'contribution' | 'palicoLevel' | 'monster' | 'npc' | 'compound' | 'other'
 export type HunterArtUnlockCondition =
   | { kind: 'initial' }
-  | { kind: 'quest'; questKey: string; levelNameCn?: string; nameCn: string; nameEn: string; afterNpcConversation: boolean }
+  | {
+      kind: 'quest'
+      questKey: string
+      levelNameCn?: string
+      nameCn: string
+      nameEn: string
+      afterNpcConversation: boolean
+      arena?: {
+        prerequisite: { questKey: string; levelNameCn: string; nameCn: string }
+        rankAReported: boolean
+      }
+    }
   | { kind: 'all' | 'any'; conditions: HunterArtUnlockCondition[] }
   | { kind: 'hunterRank'; minimum: number }
   | { kind: 'villageContribution'; village: string; minimum: number }
@@ -339,7 +350,6 @@ export type HunterArtUnlockCondition =
   | { kind: 'palicoLevel'; minimum: number }
   | { kind: 'huntMonster'; monsterId: number; nameCn: string; nameEn: string; quantity: number }
   | { kind: 'npcConversation'; npcName: string }
-  | { kind: 'arenaQuest'; name: string }
   | { kind: 'sourceText'; text: string }
 export type HunterArtUnlock = {
   id: number

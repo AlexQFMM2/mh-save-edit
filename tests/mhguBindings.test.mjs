@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3'
 import { expect, it } from 'vitest'
-import { hunterArtQuestRefs, hubRank } from '../tools/runtime/mhguHunterArts.mjs'
+import { hunterArtQuestRefs, hubRank, questConditionFields } from '../tools/runtime/mhguHunterArts.mjs'
 import { upgradePalicoArmorKey } from '../tools/runtime/mhguPalico.mjs'
 
 it('uses system, stars and title for every alternative and rejects missing or ambiguous targets', () => {
@@ -11,6 +11,21 @@ it('uses system, stars and title for every alternative and rejects missing or am
   expect(() => hunterArtQuestRefs([...quests, quests[2]], source)).toThrow()
   expect(() => hunterArtQuestRefs(quests, 'Village ★ "Twin Peaks"')).toThrow()
   expect(quests.map(q => hubRank(q.level_name_cn))).toEqual(['high', 'g', null, 'low'])
+})
+
+it('resolves unstarred Arena references without falling back to ordinary quests or free text', () => {
+  const source = 'Complete the Arena Quest "Twin Peaks".'
+  const ordinary = { system_key: 'hub', name_en: 'Twin Peaks', level_name_cn: '集 4★' }
+  const arena = { ...ordinary, system_key: 'arena', quest_key: 'mhgu:q0000037', level_name_cn: '斗技大会 4★' }
+  expect(hunterArtQuestRefs([ordinary, arena], source)).toEqual([arena])
+  expect(() => hunterArtQuestRefs([ordinary], source)).toThrow()
+  expect(() => hunterArtQuestRefs([arena, arena], source)).toThrow()
+  expect(() => hunterArtQuestRefs([arena], 'Complete the Arena Quest "Twin Peaks')).toThrow()
+  expect(() => hunterArtQuestRefs([], 'Complete the Training Quest "Twin Peaks".')).toThrow()
+  expect(hunterArtQuestRefs([], 'Complete 5 Village Quests.')).toEqual([])
+  expect(() => questConditionFields(arena)).toThrow()
+  expect(questConditionFields({ ...arena, before_key: 'dex:8', before_level: '村 4★', before_name: '山路' }))
+    .toMatchObject({ arena: { prerequisite: { questKey: 'dex:8', levelNameCn: '村 4★', nameCn: '山路' }, rankAReported: false } })
 })
 
 it('allows same-number head and body without losing constraints, indexes or material keys', () => {

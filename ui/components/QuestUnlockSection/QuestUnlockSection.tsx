@@ -30,7 +30,7 @@ function RelationGroup({ title, rows, onSelect, p3 }: { title: string; rows: Que
   return (
     <DetailSection title={title} className="quest-unlock-section__group">
       <div className="quest-unlock-section__items">
-        {rows.map(value => <button className="quest-unlock-section__item" key={value.id} type="button" onClick={() => onSelect(value.quest.questKey)}><span>{value.quest.nameCn}</span>{!p3 && <small className="quest-unlock-section__source">{value.operator === 'any' ? '满足任一条件' : '需满足条件'} · {value.evidenceStatus === 'wiki_only' ? 'Wiki 资料' : '已验证'}</small>}</button>)}
+        {rows.map(value => <button className="quest-unlock-section__item" key={value.id} type="button" onClick={() => onSelect(value.quest.questKey)}><span>{value.quest.levelNameCn && value.quest.levelNameCn + ' · '}{value.quest.nameCn}</span>{!p3 && <small className="quest-unlock-section__source">{value.operator === 'any' ? '满足任一条件' : '需满足条件'} · {value.evidenceStatus === 'wiki_only' ? 'Wiki 资料' : '已验证'}</small>}</button>)}
       </div>
     </DetailSection>
   )

@@ -29,6 +29,27 @@ const art: HunterArtDetail = {
 }
 
 describe('quest and Hunter Art catalog UI', () => {
+  it('opens the prerequisite and Arena challenge separately and keeps the rank advice qualified', () => {
+    const onQuest = vi.fn()
+    const arenaArt: HunterArtDetail = {
+      ...art, unlockKind: 'quest',
+      unlocks: [{
+        ...art.unlocks[0], kind: 'quest', sourceText: 'Complete the Arena Quest "Test".',
+        condition: {
+          kind: 'quest', questKey: 'mhgu:q0000099', nameCn: '挑战训练', nameEn: 'Test', levelNameCn: '斗技大会 4★',
+          afterNpcConversation: false,
+          arena: { prerequisite: { questKey: 'dex:3', nameCn: '山路', levelNameCn: '集 4★' }, rankAReported: true },
+        },
+      }],
+    }
+    render(<HunterArtDetailPanel art={arenaArt} loading={false} onSelectQuest={onQuest} />)
+    fireEvent.click(screen.getByRole('button', { name: '集 4★ · 山路' }))
+    fireEvent.click(screen.getByRole('button', { name: '斗技大会 4★ · 挑战训练' }))
+    expect(onQuest.mock.calls).toEqual([['dex:3'], ['mhgu:q0000099']])
+    expect(screen.getByText(/建议.*A 级以上/)).toBeTruthy()
+    expect(screen.queryByText('其他条件')).toBeNull()
+  })
+
   it('selects a task from every cell in its table row', () => {
     const onSelect = vi.fn()
     render(<QuestList items={[{ ...quest, isPlaceholder: false, match: null }]} selectedKey={undefined} loading={false} onSelect={onSelect} />)
