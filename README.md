@@ -2,7 +2,7 @@
 
 基于 React、Electron 和 TypeScript 的离线 Monster Hunter 图鉴、配装器与存档编辑器，支持 MHP2G、MHP3、MH3G、MH4G 和 MHGU／XX。
 
-**当前应用版本为 v0.1.20。** 修复存档备份、MH4G 发掘武器、GU／XX 猎猫装备和狩技任务关联。 [Windows 下载](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/v0.1.20) · [版本说明](docs/releases/v0.1.20.md)
+**当前应用版本为 v0.1.21。** 补齐 GU／XX「疾时雨Ⅱ」「音波震荡Ⅱ」的斗技大会任务及前置任务链接。 [Windows 下载](https://github.com/AlexQFMM2/mh-save-edit/releases/tag/v0.1.21) · [版本说明](docs/releases/v0.1.21.md)
 
 **旧版用户**　遇到游戏内保存失败或重开回档时，请先退出游戏并完整备份存档目录，再用新版移出旧备份。详见[操作说明](docs/handoffs/legacy-save-fixes/codex.md)。
 
